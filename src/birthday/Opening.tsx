@@ -58,7 +58,7 @@ export const Opening = memo(function Opening({onEnter}:{onEnter:()=>void}) {
           </svg>
         </em>
       </h1>
-      <p>Make a wish, Chinna Kutty.<br/>The biggest strawberry is yours.</p>
+      <p>I couldn’t fit my love in a card.<br/>So I built you a little world.</p>
       <button className="enter-world" onClick={onEnter}>
         <Gift size={20} strokeWidth={1.9}/> Enter Your Little World <ArrowRight size={19} strokeWidth={2}/>
       </button>
