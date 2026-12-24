@@ -460,6 +460,8 @@ test('missing private files load from the Supabase bucket only for signed-in pla
     objects.set('birthday.json', JSON.stringify(content));
     objects.set('birthday-letter.json', JSON.stringify({ salutation: 'Dear', paragraphs: ['Hi'], signature: 'Me', ready: true }));
     for (const file of ['birthday.json', 'birthday-letter.json']) await rm(join(f.config.dataDir, file), { force: true });
+    // A restart must not put sample content in front of the bucket.
+    await f.restart();
     const a = await f.login('Sanath'), b = await f.login('Shutrappan');
     const get = (path: string, cookie = '') => fetch(f.url + '/api/' + path, { headers: { Cookie: cookie } });
     assert.equal((await get('birthday')).status, 401);

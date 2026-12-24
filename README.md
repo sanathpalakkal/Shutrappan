@@ -79,7 +79,7 @@ SUPABASE_SECRET_KEY=<secret key from Project Settings, API Keys>
 
 The birthday files and photos are excluded from the repository, so the server reads them from a private Supabase Storage bucket. Put the same two Supabase values in your local `.env` and run `npm run upload`. It creates a private `garden` bucket and uploads the JSON files and the media they refer to. Run it again after editing, then redeploy, because running instances keep the copies they have already downloaded. Set `SUPABASE_BUCKET` in both places to use another bucket name. Files are still served only through the authenticated routes, and files already in the data directory take priority.
 
-Without Supabase, `BIRTHDAY_CONTENT_JSON` and `BIRTHDAY_LETTER_JSON` can hold the complete contents of the two birthday files, but not photos. Leave them unset when using Supabase, because they take priority over it.
+Without Supabase, `BIRTHDAY_CONTENT_JSON` and `BIRTHDAY_LETTER_JSON` can hold the complete contents of the two birthday files, but not photos. They are ignored when Supabase is configured.
 
 Serverless instances keep the world, chat and sessions in `/tmp`, so state lasts only as long as the instance and two players may be routed to different instances. WebSocket connections also close when a function reaches its maximum duration (300 s on Hobby) and Socket.IO reconnects. For an always-consistent garden, run the Dockerfile on a host with a durable volume.
 

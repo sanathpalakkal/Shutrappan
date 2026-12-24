@@ -40,7 +40,8 @@ export async function createAnniversaryServer(config: ServerConfig, http = creat
   });
   http.on('request', app);
   const store = new WorldStore(config.dataDir);
-  seedBirthday(config.dataDir);
+  // With a bucket, missing files come from there. Sample or inline copies would hide them.
+  if (!config.cloud) seedBirthday(config.dataDir);
   const world = new GardenWorld(store);
   const birthdayStore = new WorldStore(config.dataDir, 'birthday');
   const birthdayWorld = new GardenWorld(birthdayStore, 'birthday');
