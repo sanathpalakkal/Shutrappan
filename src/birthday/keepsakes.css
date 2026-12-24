@@ -59,8 +59,6 @@ dialog.panel.keepsakes::backdrop { background: #10081dae; backdrop-filter: blur(
 }
 .ks-status > svg { color: var(--ks-gold) }
 .ks-status audio, .ks-status video { width: 100%; max-width: 430px; max-height: 45vh; border-radius: 12px }
-.ks-wave { width: min(94%, 300px); display: flex; align-items: center; gap: 2%; height: 55px; color: #ffbbd4 }
-.ks-wave i { display: block; background: currentColor; border-radius: 4px; flex: 1 }
 .ks-paper {
   color: var(--ks-ink);
   background: var(--ks-grain), linear-gradient(155deg,#fff9ee 55%,#f6ddc7);

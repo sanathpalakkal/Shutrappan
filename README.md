@@ -38,10 +38,10 @@ Edit these UTF-8 files in the private data directory (`.data` locally). Reopen t
 | --- | --- |
 | `birthday.json` | Exactly 23 reasons, chronological gallery, six eggs (the retired hidden notes, no longer shown but still required), gifts, music. Replace bracketed placeholders, especially the food and inside joke, and review sample messages. |
 | `birthday-letter.json` | Edit salutation, paragraphs and signature. Set ready to true to remove the sample label. Only Shutrappan's authenticated session can read this file. |
-| `photos/` | Place personal images, voice, video and music here. Set gallery and gift memory photo fields to filenames like `childhood.jpg`. Set gifts.recording to a filename like `voice.mp3` or `birthday.mp4`. Set music to a short browser-decodable song filename, or leave empty for the built-in music box. Use filenames only. |
+| `photos/` | Place personal images, voice, video and music here. Set gallery photo fields to filenames like `childhood.jpg`. Set music to a short browser-decodable song filename, or leave empty for the built-in music box. Use filenames only. |
 | `letter.json` | Original anniversary letter. The original public anniversary captions remain in `src/content.ts`. |
 
-Set `gifts.lockFinal` to false to reveal all three gifts in any order. `gifts.memories` is no longer shown but still required. Large custom songs use extra memory while decoding. Keep recordings short. Do not share the entire data folder, which contains session data, test material and chat.
+Set `gifts.lockFinal` to false to reveal both gifts in any order. `gifts.memories` and `gifts.recording` are no longer shown but still required. Large custom songs use extra memory while decoding. Do not share the entire data folder, which contains session data, test material and chat.
 
 ## Deployment
 

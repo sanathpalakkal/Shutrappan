@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
-import { ArrowLeft, Baby, CakeSlice, Check, ChevronLeft, ChevronRight, Flower2, Heart, LockKeyhole, Mail, Mic, Moon, Sparkles, Stars, Sun } from 'lucide-react';
+import { ArrowLeft, Baby, CakeSlice, Check, ChevronLeft, ChevronRight, Flower2, Heart, LockKeyhole, Mail, Moon, Sparkles, Stars, Sun } from 'lucide-react';
 import type { BirthdayContent, BirthdayFrame, BirthdayLetter } from '../../shared/birthday';
 import { ROLES, type Role } from '../../shared/types';
 import { readJson } from '../api';
@@ -218,25 +218,10 @@ function Letter({ role, onLetter }: Pick<Props, 'role' | 'onLetter'>) {
   </div>;
 }
 
-function Recording({ file }: { file: string }) {
-  const [missing, setMissing] = useState(false);
-  const isVideo = /\.(mp4|webm|mov|m4v)$/i.test(file);
-  return <div className="ks-status">
-    <Mic size={32} strokeWidth={1.3}/>
-    <h3>For your ears, with love</h3>
-    {!file || missing ? <>
-      <div className="ks-wave" aria-hidden="true">{Array.from({ length: 45 }, (_, i) => <i key={i} style={{ height: 4 + 40 * Math.abs(Math.sin(i / 14) * Math.cos(i * 2.7)) }}/>)}</div>
-      <p>{missing ? 'Recording unavailable on this device.' : 'Voice recording placeholder'}</p>
-    </> : isVideo
-      ? <video controls playsInline preload="metadata" src={media(file)} onError={() => setMissing(true)} aria-label="Birthday video"/>
-      : <audio controls preload="metadata" src={media(file)} onError={() => setMissing(true)} aria-label="Birthday voice message"/>}
-  </div>;
-}
-
-// Ids are saved on each device, so they stay fixed. 0 was a second copy of the letter, 1 a photo album.
+// Ids are saved on each device, so they stay fixed. 0 was a second copy of the letter, 1 a photo album, 3 a recording.
 const presents = [
   { id: 2, name: 'A little mischief' },
-  { id: 3, name: 'My voice' }, { id: 4, name: 'A secret' },
+  { id: 4, name: 'A secret' },
 ];
 function Parcel({ index }: { index: number }) {
   return <span className={'ks-box ks-box-' + index} aria-hidden="true"><i/><b><i/></b></span>;
@@ -254,7 +239,6 @@ function Gifts({ gifts, role }: Pick<Props, 'role'> & { gifts: BirthdayContent['
         <div className="ks-kicker"><Sparkles size={15}/> Birthday decree <Sparkles size={15}/></div>
         <p>{gifts.message}</p><span>Signed, Sanath</span>
       </div>}
-      {active === 3 && <Recording file={gifts.recording}/>}
       {active === 4 && <div className="ks-ticket ks-paper">
         <div className="ks-kicker"><Stars size={17}/> Chapter 23 <Stars size={17}/></div>
         <h3>Admit two</h3><p>{gifts.secret}</p>
