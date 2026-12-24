@@ -275,7 +275,7 @@ dialog.panel.keepsakes::backdrop { background: #10081dae; backdrop-filter: blur(
 .keepsakes .ks-page p.ks-signature { color: var(--ks-rose); font: 400 clamp(25px,6vw,34px)/1.18 var(--ks-script); margin: 1.3em 0 0 }
 .ks-unsealed:focus { outline: none }
 
-/* Five miniature boxes, each with a hand-tied ribbon. */
+/* Miniature boxes, each with a hand-tied ribbon. */
 .ks-gifts { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 16px 4px; max-width: 420px; margin: 12px auto 0 }
 .ks-gifts button {
   display: grid;
@@ -286,6 +286,7 @@ dialog.panel.keepsakes::backdrop { background: #10081dae; backdrop-filter: blur(
   font-size: clamp(12px,2.7vw,14px);
   padding: 42px 0 15px;
 }
+.ks-gifts button:last-child:nth-child(odd) { grid-column: 1 / -1; justify-self: center; width: 50% }
 .ks-gifts button:disabled { opacity: .68 }
 .ks-gifts button > span:last-child { line-height: 1.5; text-wrap: balance }
 .ks-gifts button > span:last-child svg { color: var(--ks-gold) }

@@ -132,9 +132,9 @@ try{
   await go(2);await p.locator('.ks-gifts button').first().waitFor();
   assert(await p.locator('.ks-gifts button').last().isDisabled());
   await snap(p,'gifts'+i);
-  for(let j=0;j<4;j++){
+  for(let j=0;j<3;j++){
     await p.locator('.ks-gifts button').nth(j).click();
-    if(j===3)await p.locator('.ks-ticket').waitFor();
+    if(j===2)await p.locator('.ks-ticket').waitFor();
     await p.locator('.ks-back').click();
   }
   await exit(p);

@@ -233,9 +233,9 @@ function Recording({ file }: { file: string }) {
   </div>;
 }
 
-// Ids are saved on each device, so they stay fixed. 0 was a second copy of the letter.
+// Ids are saved on each device, so they stay fixed. 0 was a second copy of the letter, 1 a photo album.
 const presents = [
-  { id: 1, name: 'Our memories' }, { id: 2, name: 'A little mischief' },
+  { id: 2, name: 'A little mischief' },
   { id: 3, name: 'My voice' }, { id: 4, name: 'A secret' },
 ];
 function Parcel({ index }: { index: number }) {
@@ -250,7 +250,6 @@ function Gifts({ gifts, role }: Pick<Props, 'role'> & { gifts: BirthdayContent['
     <button ref={back} className="ks-back" onClick={() => select(null)}><ArrowLeft size={16}/> All gifts</button>
     <div className="ks-unwrapping"><Parcel index={active}/></div>
     <div className="ks-reveal">
-      {active === 1 && <Album frames={gifts.memories}/>}
       {active === 2 && <div className="ks-paper ks-card ks-mischief">
         <div className="ks-kicker"><Sparkles size={15}/> Birthday decree <Sparkles size={15}/></div>
         <p>{gifts.message}</p><span>Signed, Sanath</span>
