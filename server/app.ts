@@ -11,6 +11,7 @@ import type { Role, ActionResult, ChatMessage, GardenMode, PropPose } from '../s
 import { parsePropPoses, partnerOf } from '../shared/types.js';
 import { createSession, encodeSession, equalSecret, isRole, readSession, requiresCode, roleGrant, sessionCookie } from './auth.js';
 import { birthdayContent, birthdayLetter, seedBirthday } from './birthday.js';
+import { fetchMissing } from './cloud.js';
 import type { Session } from './auth.js';
 import type { ServerConfig } from './config.js';
 import { WorldStore } from './store.js';
@@ -148,6 +149,7 @@ export async function createAnniversaryServer(config: ServerConfig, http = creat
   });
   app.get('/api/birthday', async (request, response) => {
     if (!verifiedSession(request)) { response.status(401).json({ ok: false, error: 'Choose your character first.' }); return; }
+    await fetchMissing(config.cloud, config.dataDir, 'birthday.json');
     try { response.json(await birthdayContent(config.dataDir)); }
     catch { response.status(422).json({ ok: false, error: 'Please check birthday.json for 23 reasons, six garden notes and the gift and photo settings.' }); }
   });
@@ -156,11 +158,13 @@ export async function createAnniversaryServer(config: ServerConfig, http = creat
     if (!session) { response.status(401).json({ ok: false, error: 'Choose your character first.' }); return; }
     if (session.role !== 'Shutrappan') { response.status(403).json({ ok: false, error: 'This letter is for Shutrappan.' }); return; }
     if (request.path.toLowerCase().startsWith('/api/birthday/')) {
+      await fetchMissing(config.cloud, config.dataDir, 'birthday-letter.json');
       try { response.json(await birthdayLetter(config.dataDir)); }
       catch { response.status(422).json({ ok: false, error: 'Please check the format of birthday-letter.json.' }); }
       return;
     }
     const placeholder = { salutation: 'My Shutrappan,', paragraphs: ['Some things deserve their own words.', 'Your personal letter will be waiting here.'], signature: 'With love, Sanath', ready: false };
+    await fetchMissing(config.cloud, config.dataDir, 'letter.json');
     try {
       const raw = await readFile(resolve(config.dataDir, 'letter.json'), 'utf8');
       if (raw.length > 50000) { response.status(422).json({ ok: false, error: 'The letter is too long to open.' }); return; }
@@ -174,9 +178,13 @@ export async function createAnniversaryServer(config: ServerConfig, http = creat
       response.status(422).json({ ok: false, error: 'The letter could not be opened. Please check its saved format.' });
     }
   });
-  app.use('/api/photos', (request, response, next) => {
+  app.use('/api/photos', async (request, response, next) => {
     if (!verifiedSession(request)) { response.status(401).json({ ok: false, error: 'Choose your character to see this memory.' }); return; }
     response.setHeader('Content-Security-Policy', "default-src 'none'; media-src 'self'; img-src 'self'; sandbox");
+    let name = '';
+    try { name = decodeURIComponent(request.path.slice(1)); } catch { /* The static handler rejects it. */ }
+    // The same plain filenames that birthday.json accepts.
+    if (name && !/^[.]|[\\/:?\x00-\x1f]/.test(name)) await fetchMissing(config.cloud, config.dataDir, 'photos/' + name);
     next();
   }, express.static(resolve(config.dataDir, 'photos'), { cacheControl: false, dotfiles: 'deny', index: false, fallthrough: false, redirect: false }));
   // Loose props (gifts, balloons) are simulated in each browser; the last

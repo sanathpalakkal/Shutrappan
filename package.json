@@ -9,6 +9,7 @@
     "build": "tsc --noEmit && vite build",
     "start": "tsx server/index.ts",
     "setup": "tsx server/setup.ts",
+    "upload": "tsx server/upload.ts",
     "test": "node --import tsx --test --test-force-exit tests/*.test.ts"
   },
   "dependencies": {

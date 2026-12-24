@@ -4,6 +4,9 @@ import { mkdtemp, rm, mkdir, writeFile, readFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join, basename, resolve } from 'node:path';
 import { randomBytes } from 'node:crypto';
+import { createServer } from 'node:http';
+import { once } from 'node:events';
+import type { AddressInfo } from 'node:net';
 import { io, type Socket } from 'socket.io-client';
 import { createAnniversaryServer } from '../server/app.ts';
 import type { ServerConfig } from '../server/config.ts';
@@ -433,6 +436,47 @@ test('private birthday content and letter reload from disk, recordings accept ra
     await writeFile(path, JSON.stringify({ ...data, music: '../not-media' }));
     assert.equal((await content()).status, 422);
   } finally { await f.cleanup(); }
+});
+
+test('missing private files load from the Supabase bucket only for signed-in players', async () => {
+  const f = await fixture();
+  const requests: string[] = [];
+  const objects = new Map<string, string>([['photos/my photo.jpg', 'private photo']]);
+  const storage = createServer((request, response) => {
+    const file = decodeURIComponent(request.url!.replace('/storage/v1/object/authenticated/garden/', ''));
+    requests.push(file);
+    const body = request.headers.apikey === 'sb_secret_test' && !request.headers.authorization ? objects.get(file) : undefined;
+    response.writeHead(body === undefined ? 400 : 200).end(body);
+  }).listen(0, '127.0.0.1');
+  try {
+    await once(storage, 'listening');
+    f.config.cloud = { url: 'http://127.0.0.1:' + (storage.address() as AddressInfo).port, key: 'sb_secret_test', bucket: 'garden' };
+    const reasons = Array.from({ length: 23 }, (_, index) => 'Reason ' + index);
+    const frame = { caption: 'Us', text: 'A day', photo: 'my photo.jpg' };
+    const content = {
+      music: '', reasons, gallery: [frame], eggs: Array.from({ length: 6 }, () => ({ title: 'Egg', text: 'Note' })),
+      gifts: { lockFinal: true, memories: [frame], message: 'Hello', recording: '', secret: 'Secret' },
+    };
+    objects.set('birthday.json', JSON.stringify(content));
+    objects.set('birthday-letter.json', JSON.stringify({ salutation: 'Dear', paragraphs: ['Hi'], signature: 'Me', ready: true }));
+    for (const file of ['birthday.json', 'birthday-letter.json']) await rm(join(f.config.dataDir, file), { force: true });
+    const a = await f.login('Sanath'), b = await f.login('Shutrappan');
+    const get = (path: string, cookie = '') => fetch(f.url + '/api/' + path, { headers: { Cookie: cookie } });
+    assert.equal((await get('birthday')).status, 401);
+    assert.equal((await get('photos/my%20photo.jpg')).status, 401);
+    assert.equal((await get('birthday/letter', a.cookie)).status, 403);
+    assert.equal(requests.length, 0);
+    assert.deepEqual(await (await get('birthday', a.cookie)).json(), content);
+    assert.equal((await (await get('birthday/letter', b.cookie)).json() as BirthdayLetter).salutation, 'Dear');
+    const photos = await Promise.all([1, 2, 3].map(() => get('photos/my%20photo.jpg', a.cookie)));
+    for (const photo of photos) assert.equal(await photo.text(), 'private photo');
+    assert.equal((await get('photos/my%20photo.jpg', a.cookie)).headers.get('content-type'), 'image/jpeg');
+    assert.equal(requests.filter(file => file.startsWith('photos/')).length, 1);
+    assert.equal((await get('photos/absent.jpg', a.cookie)).status, 404);
+    const before = requests.length;
+    assert.equal((await get('photos/..%2Fbirthday-letter.json', a.cookie)).ok, false);
+    assert.equal(requests.length, before);
+  } finally { storage.close(); await f.cleanup(); }
 });
 
 test('remote and proxied clients need the selected character code, including on existing signed sessions', async () => {
