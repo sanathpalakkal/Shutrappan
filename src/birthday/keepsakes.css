@@ -280,9 +280,8 @@ dialog.panel.keepsakes::backdrop { background: #10081dae; backdrop-filter: blur(
 .ks-unsealed:focus { outline: none }
 
 /* Five miniature boxes, each with a hand-tied ribbon. */
-.ks-gifts { display: grid; grid-template-columns: repeat(6,minmax(0,1fr)); gap: 16px 4px; margin: 12px auto 0 }
+.ks-gifts { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 16px 4px; max-width: 420px; margin: 12px auto 0 }
 .ks-gifts button {
-  grid-column: span 2;
   display: grid;
   justify-items: center;
   align-content: start;
@@ -291,7 +290,6 @@ dialog.panel.keepsakes::backdrop { background: #10081dae; backdrop-filter: blur(
   font-size: clamp(12px,2.7vw,14px);
   padding: 42px 0 15px;
 }
-.ks-gifts button:nth-child(4) { grid-column: 2 / span 2 }
 .ks-gifts button:disabled { opacity: .68 }
 .ks-gifts button > span:last-child { line-height: 1.5; text-wrap: balance }
 .ks-gifts button > span:last-child svg { color: var(--ks-gold) }
@@ -352,7 +350,6 @@ dialog.panel.keepsakes::backdrop { background: #10081dae; backdrop-filter: blur(
 .ks-box > b > i::after { left: 90%; transform-origin: bottom left; transform: rotate(-17deg); border-radius: 90% 75% 70% 20% }
 .ks-unwrapping { display: grid; place-items: center; position: absolute; inset: 44px 0 0; pointer-events: none; z-index: 1; overflow: hidden }
 .ks-unwrapping .ks-box { animation: ks-parcel .55s ease-out both }
-.ks-present-0 .ks-box > b { animation: ks-float .5s ease-out both }
 .ks-present-1 .ks-box > b { animation: ks-swing .5s ease-out both; transform-origin: left bottom }
 .ks-present-2 .ks-box > b { animation: ks-bounce .5s ease-out both }
 .ks-present-3 .ks-box > b { animation: ks-flip .5s ease-out both }
@@ -371,7 +368,6 @@ dialog.panel.keepsakes::backdrop { background: #10081dae; backdrop-filter: blur(
 }
 @keyframes ks-slide { from { opacity: 0; transform: translateX(15px) rotate(1.4deg) } }
 @keyframes ks-parcel { 0% { transform: scale(.85) } 45% { transform: scale(1.1) } 100% { opacity: 0; transform: translateY(28px) scale(.96) } }
-@keyframes ks-float { to { transform: translateY(-90px) } }
 @keyframes ks-swing { to { transform: rotate(-100deg) } }
 @keyframes ks-bounce { 65% { transform: translateY(-90px) rotate(-12deg) } to { transform: translate(22px,-44px) rotate(18deg) } }
 @keyframes ks-flip { to { transform: perspective(220px) translateY(-75px) rotateX(210deg) } }

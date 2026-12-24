@@ -93,7 +93,7 @@ function useSelection(key: string, count: number) {
   const previous = useRef<number | null>(null);
   useLayoutEffect(() => {
     if (active === null && previous.current !== null) {
-      grid.current?.querySelectorAll('button')[previous.current]?.focus();
+      grid.current?.querySelector<HTMLButtonElement>('[data-item="' + previous.current + '"]')?.focus();
     } else if (active !== null && previous.current === null) {
       back.current?.focus();
     }
@@ -126,7 +126,7 @@ function Reasons({ reasons, role }: { reasons: string[]; role: Role }) {
   return <>
     <p className="ks-hint">{opened.length === reasons.length ? 'The best part? I could keep going.' : 'Choose an envelope, in any order.'}</p>
     <div className="ks-notes" ref={grid}>
-      {reasons.map((_, i) => <button key={i} className={opened.includes(i) ? 'ks-open' : ''}
+      {reasons.map((_, i) => <button key={i} data-item={i} className={opened.includes(i) ? 'ks-open' : ''}
         aria-label={'Reason ' + (i + 1) + (opened.includes(i) ? ', opened' : '')} onClick={() => select(i)}>
         <span>{number(i + 1)}</span>
         {opened.includes(i) && <Check size={14} strokeWidth={2.5}/>}
@@ -232,20 +232,23 @@ function Recording({ file }: { file: string }) {
   </div>;
 }
 
-const presents = ['A letter', 'Our memories', 'A little mischief', 'My voice', 'A secret'];
+// Ids are saved on each device, so they stay fixed. 0 was a second copy of the letter.
+const presents = [
+  { id: 1, name: 'Our memories' }, { id: 2, name: 'A little mischief' },
+  { id: 3, name: 'My voice' }, { id: 4, name: 'A secret' },
+];
 function Parcel({ index }: { index: number }) {
   return <span className={'ks-box ks-box-' + index} aria-hidden="true"><i/><b><i/></b></span>;
 }
 
-function Gifts({ gifts, role, onLetter }: Pick<Props, 'role' | 'onLetter'> & { gifts: BirthdayContent['gifts'] }) {
-  const { opened, active, select, grid, back } = useSelection('chapter23.gifts.' + role, presents.length);
-  const remaining = presents.slice(0, -1).filter((_, i) => !opened.includes(i)).length;
+function Gifts({ gifts, role }: Pick<Props, 'role'> & { gifts: BirthdayContent['gifts'] }) {
+  const { opened, active, select, grid, back } = useSelection('chapter23.gifts.' + role, 5);
+  const remaining = presents.slice(0, -1).filter(({ id }) => !opened.includes(id)).length;
   const locked = gifts.lockFinal && remaining > 0;
   if (active !== null) return <div className={'ks-detail ks-present-' + active}>
     <button ref={back} className="ks-back" onClick={() => select(null)}><ArrowLeft size={16}/> All gifts</button>
     <div className="ks-unwrapping"><Parcel index={active}/></div>
     <div className="ks-reveal">
-      {active === 0 && <Letter role={role} onLetter={onLetter}/>}
       {active === 1 && <Album frames={gifts.memories}/>}
       {active === 2 && <div className="ks-paper ks-card ks-mischief">
         <div className="ks-kicker"><Sparkles size={15}/> Birthday decree <Sparkles size={15}/></div>
@@ -264,7 +267,7 @@ function Gifts({ gifts, role, onLetter }: Pick<Props, 'role' | 'onLetter'> & { g
       ? 'Open ' + remaining + (remaining === 1 ? ' more gift' : ' more gifts') + ' to unlock the secret.'
       : gifts.lockFinal ? 'The secret is yours to open.' : 'Pick any ribbon to unwrap your gift.'}</p>
     <div className="ks-gifts" ref={grid}>
-      {presents.map((name, i) => <button key={name} disabled={i === 4 && locked} onClick={() => select(i)}
+      {presents.map(({ id: i, name }) => <button key={i} data-item={i} disabled={i === 4 && locked} onClick={() => select(i)}
         aria-label={name + (opened.includes(i) ? ', opened' : '')}>
         <Parcel index={i}/>
         <span>{i === 4 && locked ? <LockKeyhole size={13}/> : opened.includes(i) && <Check size={14}/>} {name}</span>
@@ -290,7 +293,7 @@ export function Keepsakes({ section, index, role, onClose, onLetter }: Props) {
       <PrivateFile<BirthdayContent> key={section + role} url="/api/birthday">{data => {
         if (section === 'reasons') return <Reasons reasons={data.reasons} role={role}/>;
         if (section === 'gallery') return <Album frames={data.gallery}/>;
-        if (section === 'gifts') return <Gifts gifts={data.gifts} role={role} onLetter={onLetter}/>;
+        if (section === 'gifts') return <Gifts gifts={data.gifts} role={role}/>;
         return <Egg index={index} egg={data.eggs[index]}/>;
       }}</PrivateFile>}
   </Dialog>;

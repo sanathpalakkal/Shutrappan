@@ -132,13 +132,14 @@ try{
   await go(2);await p.locator('.ks-gifts button').first().waitFor();
   assert(await p.locator('.ks-gifts button').last().isDisabled());
   await snap(p,'gifts'+i);
-  for(let j=0;j<5;j++){
+  for(let j=0;j<4;j++){
     await p.locator('.ks-gifts button').nth(j).click();
-    if(j===0&&i){await p.locator('.ks-envelope').click();await p.locator('.ks-signature').waitFor();await wait(1100);await snap(p,'letter')}
-    if(j===4)await p.locator('.ks-ticket').waitFor();
+    if(j===3)await p.locator('.ks-ticket').waitFor();
     await p.locator('.ks-back').click();
   }
-  await exit(p);console.log('collections',i)
+  await exit(p);
+  if(i){await press(p,'Explore');await p.locator('.destinations>button').filter({hasText:/letter/i}).first().click();await p.locator('.ks-envelope').click();await p.locator('.ks-signature').waitFor();await wait(1100);await snap(p,'letter');await exit(p)}
+  console.log('collections',i)
  };
  await Promise.all([collections(a,0),collections(d,1)]);
  await scene('Sanath',-.6,2);await scene('Shutrappan',.6,2);await wait(700);await press(a,'Together');await press(a,'Wave hello');await press(a,'Together');await press(a,'Dance together');await press(d,'Dance together');await btn(a,'End dance').waitFor();await press(a,'End dance');
