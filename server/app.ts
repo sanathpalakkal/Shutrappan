@@ -323,11 +323,23 @@ export async function createAnniversaryServer(config: ServerConfig, http = creat
   } else {
     const webRoot = resolve('public');
     const indexFile = resolve(webRoot, 'index.html');
-    app.use(express.static(webRoot, { index: false }));
-    // On Vercel the CDN serves these files and the function bundle may not include
-    // index.html; there the rewrite in vercel.json handles the SPA route instead.
+    const assets = resolve(webRoot, 'assets');
+    // Bundle names carry a content hash, so a cached copy is always the right one.
+    app.use('/assets', express.static(assets, { index: false, fallthrough: false, immutable: true, maxAge: '1y' }));
+    app.use(express.static(webRoot, {
+      index: false,
+      setHeaders: (response, filePath) => {
+        // The host derives a weak ETag from size and mtime, and every build's
+        // index.html is the same size, so a cached shell would keep asking for
+        // the previous build's bundle names. Never let the shell be stored.
+        if (filePath === indexFile) response.setHeader('Cache-Control', 'no-store');
+      },
+    }));
+    // On Vercel the function bundle may not include index.html; there the
+    // rewrite in vercel.json handles the /anniversary route instead.
     app.get('/{*path}', (_request, response, next) => {
       if (!existsSync(indexFile)) { next(); return; }
+      response.setHeader('Cache-Control', 'no-store');
       response.sendFile(indexFile);
     });
   }
