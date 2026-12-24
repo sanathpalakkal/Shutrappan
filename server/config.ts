@@ -7,8 +7,6 @@ export interface ServerConfig {
   port: number;
   host: string;
   dataDir: string;
-  /** Built site to serve, public/ by default. */
-  webRoot?: string;
   sessionSecret: string;
   publicUrl?: string;
   secureCookies: boolean;

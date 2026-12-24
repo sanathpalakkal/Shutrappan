@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtemp, rm, mkdir, writeFile, readFile, utimes } from 'node:fs/promises';
+import { mkdtemp, rm, mkdir, writeFile, readFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join, basename, resolve } from 'node:path';
 import { randomBytes } from 'node:crypto';
@@ -14,12 +14,12 @@ import type { Action, ActionResult, ChatMessage, Role, WorldState } from '../sha
 import { privateFilePatterns, privateFileRequest } from '../server/private-files.ts';
 import type { BirthdayContent, BirthdayLetter } from '../shared/birthday.ts';
 
-async function fixture(dev = false, webRoot?: string) {
+async function fixture(dev = false) {
   const directory = await mkdtemp(join(tmpdir(), 'anniversary-test-'));
   const config: ServerConfig = {
     port: 0, host: '127.0.0.1', dataDir: directory,
     sessionSecret: randomBytes(48).toString('base64url'),
-    secureCookies: false, dev, webRoot,
+    secureCookies: false, dev,
   };
   let server = await createAnniversaryServer(config);
   let url = `http://127.0.0.1:${await server.listen()}`;
@@ -436,35 +436,6 @@ test('private birthday content and letter reload from disk, recordings accept ra
     await writeFile(path, JSON.stringify({ ...data, music: '../not-media' }));
     assert.equal((await content()).status, 422);
   } finally { await f.cleanup(); }
-});
-
-test('a new release reaches returning visitors even when file dates and sizes match', async () => {
-  const site = await mkdtemp(join(tmpdir(), 'anniversary-site-'));
-  const release = async (name: string) => {
-    const page = join(site, 'index.html');
-    await writeFile(page, `<script src="/assets/${name}.js"></script>`);
-    await utimes(page, 1540000000, 1540000000);
-  };
-  await mkdir(join(site, 'assets'));
-  await writeFile(join(site, 'assets', 'bbbb.js'), 'ok');
-  await release('aaaa');
-  const f = await fixture(false, site);
-  try {
-    for (const path of ['/', '/index.html', '/anniversary']) {
-      await release('aaaa');
-      const first = await fetch(f.url + path);
-      assert.equal(first.headers.get('etag'), null);
-      assert.equal(first.headers.get('cache-control'), 'no-store');
-      await release('bbbb');
-      // A browser holding the page from before this fix still sends its old validators.
-      const again = await fetch(f.url + path, { headers: { 'If-None-Match': 'W/"26-1668f272800"', 'If-Modified-Since': 'Sat, 20 Oct 2018 01:46:40 GMT' } });
-      assert.equal(again.status, 200);
-      assert.match(await again.text(), /bbbb/);
-    }
-    const script = await fetch(f.url + '/assets/bbbb.js');
-    assert.match(script.headers.get('cache-control')!, /immutable/);
-    assert.equal((await fetch(f.url + '/assets/aaaa.js')).status, 404);
-  } finally { await f.cleanup(); await rm(site, { recursive: true, force: true }); }
 });
 
 test('missing private files load from the Supabase bucket only for signed-in players', async () => {
