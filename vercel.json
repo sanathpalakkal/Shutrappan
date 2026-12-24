@@ -1,0 +1,10 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "framework": "express",
+  "fluid": true,
+  "buildCommand": "pnpm run build",
+  "rewrites": [
+    { "source": "/anniversary", "destination": "/index.html" },
+    { "source": "/anniversary/", "destination": "/index.html" }
+  ]
+}

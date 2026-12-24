@@ -1,6 +1,7 @@
 import { Component, Suspense, lazy, useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { AudioLines, Check, CheckCheck, ChevronRight, Heart, Leaf, MessageCircle, Mic, MicOff, Moon, Pause, Play, RotateCcw, Send, Settings2, Sparkles, Volume2, VolumeX, X } from 'lucide-react';
 import { BENCH, distance, partnerOf, type Quality, type Role } from '../shared/types';
+import { readJson, unavailableMessage } from './api';
 import { audioManager, type MusicMood } from './audio';
 import { Brand, Dialog, Joystick } from './components';
 import { memories } from './content';
@@ -155,7 +156,8 @@ export default function App() {
     const controller = new AbortController();
     setLetter(null); setLetterError('');
     void fetch('/api/letter', { signal: controller.signal }).then(async response => {
-      const content = await response.json();
+      const content = await readJson<{ error?: string; salutation: string; paragraphs: string[]; signature: string; ready: boolean }>(response);
+      if (!content) throw new Error(unavailableMessage(response, 'Your letter could not be opened.'));
       if (!response.ok) throw new Error(content.error || 'Your letter could not be opened.');
       setLetter(content);
     }).catch(error => { if (!controller.signal.aborted) setLetterError(error instanceof Error ? error.message : 'Your letter could not be opened.'); });

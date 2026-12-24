@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 're
 import { ArrowLeft, Baby, CakeSlice, Check, ChevronLeft, ChevronRight, Flower2, Heart, LockKeyhole, Mail, Mic, Moon, Sparkles, Stars, Sun } from 'lucide-react';
 import type { BirthdayContent, BirthdayFrame, BirthdayLetter } from '../../shared/birthday';
 import { ROLES, type Role } from '../../shared/types';
+import { readJson } from '../api';
 import { audioManager } from '../audio';
 import { Dialog } from '../components';
 import './keepsakes.css';
@@ -34,9 +35,11 @@ function PrivateFile<T>({ url, children }: { url: string; children: (data: T) =>
     let active = true;
     setFailed(false);
     fetch(url, { signal: controller.signal, cache: 'no-store' })
-      .then(response => {
+      .then(async response => {
         if (!response.ok) throw new Error();
-        return response.json();
+        const data = await readJson<T>(response);
+        if (!data) throw new Error();
+        return data;
       })
       .then(data => { if (active) setContent(data); })
       .catch(() => { if (active) setFailed(true); })

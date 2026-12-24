@@ -1,7 +1,7 @@
 import { randomBytes } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { seedBirthday } from './birthday.ts';
+import { seedBirthday } from './birthday.js';
 
 const path = resolve('.env');
 if (existsSync(path)) process.loadEnvFile(path);

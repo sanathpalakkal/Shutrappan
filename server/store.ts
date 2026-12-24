@@ -1,8 +1,8 @@
 import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
-import type { ChatMessage, GardenMode, WorldState } from '../shared/types.ts';
-import type { Session } from './auth.ts';
+import type { ChatMessage, GardenMode, WorldState } from '../shared/types.js';
+import type { Session } from './auth.js';
 
 export class WorldStore {
   private db: DatabaseSync;

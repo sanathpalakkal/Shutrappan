@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { Socket } from 'socket.io-client';
 import type { Role } from '../shared/types';
+import { readJson, unavailableMessage } from './api';
 import { audioManager } from './audio';
 
 type VoiceState = 'off' | 'connecting' | 'on' | 'error';
@@ -171,8 +172,9 @@ export function useVoice(socket: Socket | null, role: Role | null, partnerOnline
       stream.getTracks().forEach(track => { track.onended = () => fail('Microphone access ended. Enable voice again when you are ready.'); });
       addMeter(stream);
       const response = await fetch('/api/ice', { signal: AbortSignal.timeout(8000) });
-      if (!response.ok) throw new Error('Unable to get relay settings');
-      const { iceServers } = await response.json();
+      const settings = await readJson<{ iceServers?: RTCIceServer[] }>(response);
+      if (!response.ok || !settings?.iceServers) throw new Error(unavailableMessage(response, 'Unable to get relay settings'));
+      const { iceServers } = settings;
       if (version !== requestVersion.current || !mounted.current || !optedIn.current) return;
       const pc = new RTCPeerConnection({ iceServers });
       peer.current = pc;
