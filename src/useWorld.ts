@@ -1,13 +1,15 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { io, type Socket } from 'socket.io-client';
 import type { Action, ActionResult, AuthResult, ChatMessage, Role, Vec3, WorldState } from '../shared/types';
+import { readJson, unavailableMessage } from './api';
 
 export function useWorld(birthday = true) {
   const [requiresCode, setRequiresCode] = useState(false);
   const [returning, setReturning] = useState<Role | null>(null);
   useEffect(() => {
     const controller = new AbortController();
-    void fetch('/api/session', { signal: controller.signal }).then(r=>r.json()).then((data: AuthResult)=>{
+    void fetch('/api/session', { signal: controller.signal }).then(response => readJson<AuthResult>(response)).then(data => {
+      if (!data) return;
       setRequiresCode(!!data.requiresCode);
       if(data.ok && data.role) setReturning(data.role);
     }).catch(()=>{}); // Login can request a code even if this check fails.
@@ -25,7 +27,7 @@ export function useWorld(birthday = true) {
   const attach = useCallback((as: Role) => {
     socketRef.current?.disconnect();
     setRole(as); setError(null); setConnection('connecting');
-    const next = io({ auth: { mode: birthday ? 'birthday' : 'anniversary' }, autoConnect: false, transports: ['websocket', 'polling'], reconnection: true, reconnectionDelay: 800, reconnectionDelayMax: 4000 });
+    const next = io({ auth: { mode: birthday ? 'birthday' : 'anniversary' }, autoConnect: false, transports: ['websocket'], reconnection: true, reconnectionDelay: 800, reconnectionDelayMax: 4000 });
     socketRef.current = next; setSocket(next);
     next.on('connect', () => { setConnection('online'); setError(null); });
     next.on('world', (state: WorldState) => { offset.current = state.serverNow - Date.now(); setWorld(state); });
@@ -38,14 +40,15 @@ export function useWorld(birthday = true) {
   }, [birthday]);
   useEffect(() => () => { socketRef.current?.disconnect(); }, []);
   const resume = useCallback(async (): Promise<boolean> => {
-    try { const response = await fetch('/api/session', { signal: AbortSignal.timeout(8000) }); const result = await response.json() as AuthResult; if (result.ok && result.role) { attach(result.role); return true; } } catch { /* Login form remains available. */ }
+    try { const response = await fetch('/api/session', { signal: AbortSignal.timeout(8000) }); const result = await readJson<AuthResult>(response); if (result?.ok && result.role) { attach(result.role); return true; } } catch { /* Login form remains available. */ }
     return false;
   }, [attach]);
   const login = useCallback(async (as: Role, code?: string) => {
     setError(null);
     try {
       const response = await fetch('/api/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ role: as, code }), signal: AbortSignal.timeout(8000) });
-      const result = await response.json() as AuthResult;
+      const result = await readJson<AuthResult>(response);
+      if (!result) throw new Error(unavailableMessage(response, 'Could not select this character. Please try again.'));
       if(result.requiresCode) { setRequiresCode(true); setReturning(null); }
       if (!response.ok || !result.ok || !result.role) throw new Error(result.error || 'Could not select this character. Please try again.');
       attach(result.role); return true;

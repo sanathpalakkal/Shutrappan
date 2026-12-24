@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { CakeSlice, Camera, ChevronRight, Download, Flame, Gift, Heart, Images, Mail, Moon, Sparkles, Wind } from 'lucide-react';
 import { CAKE, distance, partnerOf, type Action, type Role, type WorldState } from '../../shared/types';
+import { readJson } from '../api';
 import { Dialog } from '../components';
 import type { Keepsake } from './Keepsakes';
 import { audioManager } from '../audio';
@@ -13,7 +14,13 @@ export function useBirthdaySong(active:boolean, litAt:number|null|undefined, off
   useEffect(()=>{
     if (!active) return;
     const controller = new AbortController();
-    void fetch('/api/birthday',{signal:controller.signal}).then(r=>r.json())
+    void fetch('/api/birthday',{signal:controller.signal})
+      .then(async response => {
+        if (!response.ok) throw new Error();
+        const content = await readJson<{ music: string }>(response);
+        if (!content) throw new Error();
+        return content;
+      })
       .then(({music})=>audioManager.loadRecording(music,controller.signal))
       .catch(()=>{if(!controller.signal.aborted) notice('Playing the music box instead of the missing song.')})
       .finally(()=>{if(!controller.signal.aborted) setReady(true)});

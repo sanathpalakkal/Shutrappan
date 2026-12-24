@@ -65,6 +65,22 @@ The opening artwork, greeting, names and frontend code are visible to visitors. 
 
 The optional voice feature uses STUN when enabled. Restrictive networks may need a relay. Configure TURN_URL (comma-separated), TURN_USERNAME and TURN_CREDENTIAL on the server. Authenticated clients receive relay settings on voice opt-in. Use only scoped relay credentials.
 
+### Vercel
+
+`vercel.json` enables the Express framework preset and Fluid compute, so the whole Node server runs as one Vercel Function that also accepts Socket.IO WebSocket upgrades. The Vite build writes the site to `public/`, which Vercel serves from its CDN. Set these variables for the environments you deploy:
+
+```dotenv
+SESSION_SECRET=<new long random secret, at least 32 characters>
+SANATH_ACCESS_CODE=<unique random role code>
+SHUTRAPPAN_ACCESS_CODE=<different random role code>
+BIRTHDAY_CONTENT_JSON=<complete contents of birthday.json>
+BIRTHDAY_LETTER_JSON=<complete contents of birthday-letter.json>
+```
+
+The birthday files are excluded from the repository, so the server writes them from those two variables into its temporary data directory on first start. Photos are not included; add them to the data directory only on a host that can keep them.
+
+Serverless instances keep the world, chat and sessions in `/tmp`, so state lasts only as long as the instance and two players may be routed to different instances. WebSocket connections also close when a function reaches its maximum duration (300 s on Hobby) and Socket.IO reconnects. For an always-consistent garden, run the Dockerfile on a host with a durable volume.
+
 ## Birthday graphics
 
 The birthday scene runs locally in Three.js. The sky, lake, fabric, stone and wood textures are generated in the browser. Playing requires no Higgsfield connection or additional model downloads.
@@ -77,4 +93,4 @@ Run `npm test` for the Socket.IO, state, access and privacy integration suite, a
 
 For the optional two-browser rehearsal, install Playwright and Google Chrome. Run `node --import tsx tests/browser.mjs --built` after a production build. You can point PLAYWRIGHT_MODULE at an existing Playwright module URL. The script uses fake microphones and an independent database, tests keyboard and touch input, then stages positions for the shared interactions. It stores screenshots under a new private `.data/qa23-*` folder.
 
-Cormorant Garamond, Manrope, Great Vibes and Caveat are self-hosted with their licenses in `public/fonts`. The adaptive music is synthesized locally.
+Cormorant Garamond, Manrope, Great Vibes and Caveat are self-hosted with their licenses in `static/fonts`. The adaptive music is synthesized locally.

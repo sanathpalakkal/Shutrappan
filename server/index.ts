@@ -1,6 +1,6 @@
 import { createServer } from 'node:http';
-import { createAnniversaryServer, listenForGarden } from './app.ts';
-import { loadConfig } from './config.ts';
+import { createAnniversaryServer, listenForGarden } from './app.js';
+import { loadConfig } from './config.js';
 
 const config = loadConfig();
 const http = createServer();

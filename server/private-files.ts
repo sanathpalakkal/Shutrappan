@@ -26,7 +26,7 @@ export function privateFileRequest(url: string, dataDir: string, root = process.
   if (pathname.includes('\0') || /(?:^|\/)\.data(?:\/|$)/i.test(pathname) || /(?:^|\/)(?:\.env(?:\.[^/]*)?|\.git)(?:\/|$)/i.test(pathname)) return true;
   if (/(?:^|\/)server\/templates(?:\/|$)/i.test(pathname)) return true;
   const directory = canonical(dataDir);
-  const candidates = [resolve(root, '.' + pathname), resolve(root, 'dist', '.' + pathname), resolve(root, 'public', '.' + pathname)];
+  const candidates = [resolve(root, '.' + pathname), resolve(root, 'static', '.' + pathname), resolve(root, 'public', '.' + pathname)];
   if (pathname.startsWith('/@fs/')) {
     const absolute = pathname.slice('/@fs/'.length);
     candidates.push(isAbsolute(absolute) ? absolute : '/' + absolute);

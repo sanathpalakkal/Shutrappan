@@ -1,7 +1,7 @@
 import { createHash, createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
 import type { IncomingHttpHeaders, IncomingMessage } from 'node:http';
-import type { ServerConfig } from './config.ts';
-import type { Role } from '../shared/types.ts';
+import type { ServerConfig } from './config.js';
+import type { Role } from '../shared/types.js';
 
 export const COOKIE_NAME = 'anniversary_session';
 export const SESSION_MS = 30 * 24 * 60 * 60 * 1000;

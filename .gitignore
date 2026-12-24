@@ -1,6 +1,8 @@
 node_modules/
 .pnpm-store/
 dist/
+public/
+.vercel/
 .env
 .env.*
 !.env.example
@@ -15,3 +17,5 @@ test-results/
 # Personal letter and messages. Kept out of the public repository.
 server/templates/
 .claude/settings.local.json
+.vercel
+.env*

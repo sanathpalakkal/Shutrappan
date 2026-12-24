@@ -13,7 +13,7 @@ if not exist ".env" (
   "%GARDEN_NODE%" --import tsx server/setup.ts
   if errorlevel 1 goto failed
 )
-if not exist "dist\index.html" (
+if not exist "public\index.html" (
   "%GARDEN_NODE%" node_modules/vite/bin/vite.js build
   if errorlevel 1 goto failed
 )

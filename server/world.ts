@@ -1,6 +1,6 @@
-import { CAKE, BENCH, MEMORY_POINTS, ROLES, SPAWNS, distance, partnerOf } from '../shared/types.ts';
-import type { Action, ActionResult, GardenMode, Role, Vec3, WorldState } from '../shared/types.ts';
-import type { WorldStore } from './store.ts';
+import { CAKE, BENCH, MEMORY_POINTS, ROLES, SPAWNS, distance, partnerOf } from '../shared/types.js';
+import type { Action, ActionResult, GardenMode, Role, Vec3, WorldState } from '../shared/types.js';
+import type { WorldStore } from './store.js';
 
 const okay: ActionResult = { ok: true };
 const no = (error: string): ActionResult => ({ ok: false, error });

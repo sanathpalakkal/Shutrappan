@@ -3,18 +3,19 @@ import { createServer, type IncomingMessage, type Server as HttpServer } from 'n
 import { once } from 'node:events';
 import { randomUUID } from 'node:crypto';
 import { resolve } from 'node:path';
+import { existsSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
 import type { Socket } from 'socket.io';
 import { Server } from 'socket.io';
-import type { Role, ActionResult, ChatMessage, GardenMode, PropPose } from '../shared/types.ts';
-import { parsePropPoses, partnerOf } from '../shared/types.ts';
-import { createSession, encodeSession, equalSecret, isRole, readSession, requiresCode, roleGrant, sessionCookie } from './auth.ts';
-import { birthdayContent, birthdayLetter, seedBirthday } from './birthday.ts';
-import type { Session } from './auth.ts';
-import type { ServerConfig } from './config.ts';
-import { WorldStore } from './store.ts';
-import { GardenWorld } from './world.ts';
-import { privateFilePatterns, privateFileRequest } from './private-files.ts';
+import type { Role, ActionResult, ChatMessage, GardenMode, PropPose } from '../shared/types.js';
+import { parsePropPoses, partnerOf } from '../shared/types.js';
+import { createSession, encodeSession, equalSecret, isRole, readSession, requiresCode, roleGrant, sessionCookie } from './auth.js';
+import { birthdayContent, birthdayLetter, seedBirthday } from './birthday.js';
+import type { Session } from './auth.js';
+import type { ServerConfig } from './config.js';
+import { WorldStore } from './store.js';
+import { GardenWorld } from './world.js';
+import { privateFilePatterns, privateFileRequest } from './private-files.js';
 
 interface ActivePlayer { socket: Socket; session: Session; mode: GardenMode; }
 interface Counter { count: number; until: number; }
@@ -29,8 +30,7 @@ export async function listenForGarden(http: HttpServer, config: ServerConfig): P
   return address.port;
 }
 
-export async function createAnniversaryServer(config: ServerConfig, http = createServer()) {
-  const app = express();
+export async function createAnniversaryServer(config: ServerConfig, http = createServer(), app = express()) {
   app.disable('x-powered-by');
   // Apply before either Vite or static serving; private data may live outside .data.
   app.use((request, response, next) => {
@@ -46,10 +46,14 @@ export async function createAnniversaryServer(config: ServerConfig, http = creat
   const gardens = { anniversary: { world, store }, birthday: { world: birthdayWorld, store: birthdayStore } };
   const active = new Map<Role, ActivePlayer>();
   const loginLimits = new Map<string, Counter>();
-  const allowedOrigin = (origin: string | undefined, host: string | undefined): boolean => {
+  const allowedOrigin = (request: IncomingMessage): boolean => {
+    const origin = request.headers.origin;
     if (!origin) return true;
     try {
-      const expected = config.publicUrl ? new URL(config.publicUrl).origin : `http://${host}`;
+      const forwarded = (name: string) => request.headers[name]?.toString().split(',')[0].trim();
+      const protocol = forwarded('x-forwarded-proto') || 'http';
+      const host = forwarded('x-forwarded-host') || request.headers.host;
+      const expected = config.publicUrl ? new URL(config.publicUrl).origin : `${protocol}://${host}`;
       return new URL(origin).origin === expected;
     } catch { return false; }
   };
@@ -58,7 +62,7 @@ export async function createAnniversaryServer(config: ServerConfig, http = creat
     pingInterval: 10000,
     pingTimeout: 20000,
     serveClient: false,
-    allowRequest: (request, callback) => callback(null, allowedOrigin(request.headers.origin, request.headers.host)),
+    allowRequest: (request, callback) => callback(null, allowedOrigin(request)),
   });
   app.use((_request, response, next) => {
     response.setHeader('X-Content-Type-Options', 'nosniff');
@@ -69,14 +73,17 @@ export async function createAnniversaryServer(config: ServerConfig, http = creat
   app.use('/api', (_request, response, next) => { response.setHeader('Cache-Control', 'no-store'); next(); });
   app.use(express.json({ limit: '4kb' }));
   app.use('/api', (request, response, next) => {
-    if (request.method !== 'GET' && !allowedOrigin(request.headers.origin, request.headers.host)) {
+    if (request.method !== 'GET' && !allowedOrigin(request)) {
       response.status(403).json({ ok: false, error: 'This request came from another website.' }); return;
     }
     next();
   });
   const verifiedSession = (request: IncomingMessage): Session | null => {
     const session = readSession(request.headers, config.sessionSecret);
-    if (!session || !store.sessionActive(session)) return null;
+    if (!session) return null;
+    // Serverless instances keep their database in /tmp, so a signed session from
+    // another (or a recycled) instance is trusted on its signature alone.
+    if (!config.serverless && !store.sessionActive(session)) return null;
     if (requiresCode(request, config) && (!session.grant || session.grant !== roleGrant(session.role, config))) return null;
     return session;
   };
@@ -314,8 +321,15 @@ export async function createAnniversaryServer(config: ServerConfig, http = creat
     });
     app.use(vite.middlewares);
   } else {
-    app.use(express.static(resolve('dist'), { index: false }));
-    app.get('/{*path}', (_request, response) => response.sendFile(resolve('dist/index.html')));
+    const webRoot = resolve('public');
+    const indexFile = resolve(webRoot, 'index.html');
+    app.use(express.static(webRoot, { index: false }));
+    // On Vercel the CDN serves these files and the function bundle may not include
+    // index.html; there the rewrite in vercel.json handles the SPA route instead.
+    app.get('/{*path}', (_request, response, next) => {
+      if (!existsSync(indexFile)) { next(); return; }
+      response.sendFile(indexFile);
+    });
   }
   app.use((error: unknown, _request: express.Request, response: express.Response, _next: express.NextFunction) => {
     const status = error && typeof error === 'object' && 'status' in error && typeof error.status === 'number' ? error.status : 500;

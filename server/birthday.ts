@@ -1,16 +1,26 @@
-import { constants, copyFileSync, existsSync } from 'node:fs';
+import { constants, copyFileSync, existsSync, writeFileSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import type { BirthdayContent, BirthdayFrame, BirthdayLetter } from '../shared/birthday.ts';
-import { MEMORY_POINTS } from '../shared/types.ts';
+import type { BirthdayContent, BirthdayFrame, BirthdayLetter } from '../shared/birthday.js';
+import { MEMORY_POINTS } from '../shared/types.js';
 
-// First run (including an empty Docker volume). Never overwrite a personal edit.
+// Private content is kept out of the repository, so hosts without a durable data
+// directory can supply the same files through environment variables instead.
+const birthdayFiles: [string, string][] = [
+  ['birthday.json', 'BIRTHDAY_CONTENT_JSON'],
+  ['birthday-letter.json', 'BIRTHDAY_LETTER_JSON'],
+];
+
+// First run (including an empty Docker volume or serverless /tmp). Never overwrite a personal edit.
 export function seedBirthday(directory: string) {
-  for (const file of ['birthday.json', 'birthday-letter.json']) {
+  for (const [file, variable] of birthdayFiles) {
     const destination = join(directory, file);
-    if (!existsSync(destination)) {
-      copyFileSync(new URL('./templates/' + file, import.meta.url), destination, constants.COPYFILE_EXCL);
-    }
+    if (existsSync(destination)) continue;
+    const source = new URL('./templates/' + file, import.meta.url);
+    // Private templates may be omitted from a fresh clone or serverless bundle.
+    if (existsSync(source)) { copyFileSync(source, destination, constants.COPYFILE_EXCL); continue; }
+    const inline = process.env[variable];
+    if (inline) writeFileSync(destination, inline, { flag: 'wx' });
   }
 }
 
