@@ -330,15 +330,30 @@ export async function createAnniversaryServer(config: ServerConfig, http = creat
     });
     app.use(vite.middlewares);
   } else {
+    // Keep this path literal. Vercel reads it to decide which files to bundle.
     const webRoot = resolve('public');
     const indexFile = resolve(webRoot, 'index.html');
-    app.use(express.static(webRoot, { index: false }));
-    // On Vercel the CDN serves these files and the function bundle may not include
-    // index.html; there the rewrite in vercel.json handles the SPA route instead.
-    app.get('/{*path}', (_request, response, next) => {
+    // Vercel gives every deployed file the same date, so date and size based ETags
+    // match across releases. A returning browser would keep an old page whose
+    // scripts no longer exist and show a blank screen. Always send the page in full.
+    const sendPage: express.RequestHandler = async (_request, response, next) => {
+      // On Vercel the function bundle may not include index.html; there the
+      // rewrite in vercel.json handles the SPA route instead.
       if (!existsSync(indexFile)) { next(); return; }
-      response.sendFile(indexFile);
-    });
+      // sendFile and send would add an ETag and could answer 304, so write it directly.
+      const page = await readFile(indexFile);
+      response.setHeader('Cache-Control', 'no-store');
+      response.type('html').end(page);
+    };
+    app.get(['/', '/index.html'], sendPage);
+    app.use(express.static(webRoot, {
+      index: false,
+      // Built file names contain a content hash, so they never change.
+      setHeaders: (response, path) => { if (/[\\/]assets[\\/]/.test(path)) response.setHeader('Cache-Control', 'public, max-age=31536000, immutable'); },
+    }));
+    // A missing script is a 404, never the page.
+    app.use('/assets', (_request, response) => { response.status(404).end(); });
+    app.get('/{*path}', sendPage);
   }
   app.use((error: unknown, _request: express.Request, response: express.Response, _next: express.NextFunction) => {
     const status = error && typeof error === 'object' && 'status' in error && typeof error.status === 'number' ? error.status : 500;
