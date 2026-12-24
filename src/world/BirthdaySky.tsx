@@ -3,6 +3,8 @@ import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
 import { Lakeside, noiseTile, skyFragment } from './BlueHour';
 import { seeded } from './SceneObjects';
+import { BURST_AT, crossed, sprayCues, sprayCycle, SPRAYS } from './FireworkTiming';
+import { audioManager } from '../audio';
 
 const vertexShader=`
   varying vec3 vDirection;
@@ -64,13 +66,18 @@ function makeSparks(count:number) {
 }
 const colors=['#ff94ba','#e0b5ff','#ffbf6e','#ffedb4'].map(c=>new THREE.Color(c));
 
+// Where and how high each spray opens. The sound uses the same side of the sky.
+const spraySeed=(cycle:number,j:number)=>cycle*61+j*11;
+const sprayX=(seed:number,j:number)=>(j%2?-1:1)*(4.2+seeded(seed)*9.1);
+
 export function BirthdayFireworks({surpriseAt,cutAt,serverTime,reducedMotion}:{
   surpriseAt?:number|null;cutAt?:number|null;serverTime:React.MutableRefObject<number>;reducedMotion:boolean
 }){
   const number=useRef<THREE.Points>(null), sprays=useRef<THREE.Points>(null);
+  const heard=useRef({age:-1,t:-1});
   const targets=useMemo(figures,[]);
   const sparks=useMemo(()=>makeSparks(targets.length*3),[targets]);
-  const spraysGeometry=useMemo(()=>makeSparks(5*90*3),[]);
+  const spraysGeometry=useMemo(()=>makeSparks(SPRAYS*90*3),[]);
   const flare=useMemo(()=>{
     const canvas=document.createElement('canvas');canvas.width=canvas.height=64;
     const ctx=canvas.getContext('2d')!;
@@ -88,6 +95,14 @@ export function BirthdayFireworks({surpriseAt,cutAt,serverTime,reducedMotion}:{
     const t=finale?age:cutAt?(serverTime.current-cutAt)/1000-4.5:-1;
     number.current.visible=finale;
     sprays.current.visible=!reducedMotion&&(finale||(t>=0&&t<14));
+    const last=heard.current;
+    heard.current={age,t};
+    if(!reducedMotion&&crossed(last.age,age,0))audioManager.fireworkLaunch(0);
+    if(crossed(last.age,age,reducedMotion?0:1))audioManager.fireworkBurst(0,true);
+    if(sprays.current.visible)for(const {spray,cycle,kind} of sprayCues(last.t,t)){
+      const pan=sprayX(spraySeed(cycle,spray),spray)/18;
+      if(kind==='launch')audioManager.fireworkLaunch(pan);else audioManager.fireworkBurst(pan);
+    }
     if(finale){
       const {position,color}=sparks.attributes;
       for(let i=0;i<targets.length*3;i++){
@@ -107,18 +122,17 @@ export function BirthdayFireworks({surpriseAt,cutAt,serverTime,reducedMotion}:{
     }
     if(!sprays.current.visible)return;
     const {position,color}=spraysGeometry.attributes;
-    for(let i=0;i<5*90*3;i++){
+    for(let i=0;i<SPRAYS*90*3;i++){
       const k=Math.floor(i/3), j=Math.floor(k/90);
-      const cycle=(t+j*.87)/4.48;
-      const seed=Math.floor(cycle)*61+j*11;
+      const cycle=sprayCycle(t,j);
+      const seed=spraySeed(Math.floor(cycle),j);
       const life=cycle%1;
-      const phase=life-.17;
-      const side=j%2?-1:1;
-      const x=side*(4.2+seeded(seed)*9.1),y=4.8+seeded(seed+1)*5.8;
+      const phase=life-BURST_AT;
+      const x=sprayX(seed,j),y=4.8+seeded(seed+1)*5.8;
       const tt=Math.max(0,phase-.009*(i%3));
       const angle=k*2.3999, radius=(1-Math.exp(-5*tt))*(1+seeded(k)*3.4);
       const cx=x+Math.cos(angle)*radius;
-      const cy=y*Math.min(1,life/.17)+Math.sin(angle)*radius-tt*tt*6.8;
+      const cy=y*Math.min(1,life/BURST_AT)+Math.sin(angle)*radius-tt*tt*6.8;
       const intensity=phase<0?.016:(1-tt)**2*(1-(i%3)*.32);
       const c=colors[Math.floor(seeded(seed+2)*4)];
       position.setXYZ(i,cx,cy,-32+Math.sin(k)*radius);

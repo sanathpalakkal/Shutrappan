@@ -75,6 +75,7 @@ class AnniversaryAudio {
   private lastStep = 0;
   private lastCricket = 0;
   private noiseBuffer: AudioBuffer | null = null;
+  private crackle: AudioBuffer | null = null;
   private enabled = false;
   private song: { since: number; next: number; beat: number; track?: AudioBuffer; source?: AudioBufferSourceNode } | null = null;
   private recording?: AudioBuffer;
@@ -219,11 +220,66 @@ class AnniversaryAudio {
     [0, .24].forEach(delay => this.strike(103, now + delay, .09, 'bells', .07, 0, true));
   }
 
+  // A thin rising whistle as a rocket climbs.
+  fireworkLaunch(pan: number): void {
+    if (!this.context || this.context.state !== 'running' || this.settings.paused) return;
+    const ctx = this.context, at = ctx.currentTime + .01;
+    const whistle = ctx.createOscillator();
+    whistle.frequency.setValueAtTime(620 + Math.random() * 160, at); whistle.frequency.exponentialRampToValueAtTime(1500 + Math.random() * 400, at + .7);
+    const gain = ctx.createGain(), stereo = ctx.createStereoPanner(); stereo.pan.value = Math.max(-.8, Math.min(.8, pan));
+    gain.gain.setValueAtTime(.0001, at); gain.gain.exponentialRampToValueAtTime(this.voiceActive ? .012 : .025, at + .25); gain.gain.exponentialRampToValueAtTime(.0001, at + .74);
+    whistle.connect(gain).connect(stereo).connect(this.master!);
+    whistle.start(at); whistle.stop(at + .76);
+    whistle.onended = () => { whistle.disconnect(); gain.disconnect(); stereo.disconnect(); };
+  }
+
+  // A low thump and a rush of air, then a trail of crackles. The big one is the glowing 23.
+  fireworkBurst(pan: number, big = false): void {
+    if (!this.context || this.context.state !== 'running' || this.settings.paused) return;
+    const ctx = this.context, at = ctx.currentTime + .01, length = big ? 2.6 : 1.7;
+    this.crackle ??= this.makeCrackle(ctx);
+    const out = ctx.createGain(), stereo = ctx.createStereoPanner(); stereo.pan.value = Math.max(-.8, Math.min(.8, pan));
+    // Quieter during a voice call.
+    out.gain.value = (big ? 1 : .5 + Math.random() * .2) * (this.voiceActive ? .4 : 1);
+    out.connect(stereo).connect(this.master!);
+    const fade = (level: number, start: number, seconds: number) => {
+      const gain = ctx.createGain();
+      gain.gain.setValueAtTime(.0001, start); gain.gain.exponentialRampToValueAtTime(level, start + .012); gain.gain.exponentialRampToValueAtTime(.0001, start + seconds);
+      gain.connect(out); return gain;
+    };
+    const thump = ctx.createOscillator(), thumpGain = fade(.55, at, big ? 1.1 : .6);
+    thump.frequency.setValueAtTime(big ? 120 : 165, at); thump.frequency.exponentialRampToValueAtTime(big ? 34 : 48, at + .4);
+    thump.connect(thumpGain); thump.start(at); thump.stop(at + 1.2);
+    const air = ctx.createBufferSource(), filter = ctx.createBiquadFilter(), airGain = fade(1.1, at, length * .75);
+    air.buffer = this.noiseBuffer; filter.type = 'lowpass';
+    filter.frequency.setValueAtTime(big ? 2600 : 3200, at); filter.frequency.exponentialRampToValueAtTime(160, at + length * .7);
+    air.connect(filter).connect(airGain); air.start(at, Math.random() * 2, length);
+    const crackle = ctx.createBufferSource(), crackleGain = fade(big ? .3 : .22, at + .22, length - .25);
+    crackle.buffer = this.crackle; crackle.playbackRate.value = .85 + Math.random() * .35;
+    crackle.connect(crackleGain); crackle.start(at + .22, 0, length - .25);
+    let ended = 0;
+    const parts = [thump, air, crackle];
+    for (const part of parts) part.onended = () => {
+      part.disconnect();
+      if (++ended === parts.length) for (const node of [thumpGain, filter, airGain, crackleGain, out, stereo]) node.disconnect();
+    };
+  }
+
+  // Three seconds of sparse, tiny pops, reused by every burst.
+  private makeCrackle(ctx: AudioContext): AudioBuffer {
+    const buffer = ctx.createBuffer(1, ctx.sampleRate * 3, ctx.sampleRate), data = buffer.getChannelData(0);
+    for (let pop = 0; pop < 130; pop++) {
+      const start = Math.floor(Math.random() * data.length), size = Math.floor(ctx.sampleRate * (.002 + Math.random() * .005)), level = .3 + Math.random() * .7;
+      for (let i = 0; i < size && start + i < data.length; i++) data[start + i] += (Math.random() * 2 - 1) * level * (1 - i / size) ** 3;
+    }
+    return buffer;
+  }
+
   private buildGraph(): void {
     const AudioCtor = window.AudioContext || (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
     if (!AudioCtor) throw new Error('This browser does not support audio. Try a recent Safari, Chrome, or Firefox.');
     const ctx = new AudioCtor();
-    this.context = ctx;
+    this.context = ctx; this.crackle = null;
     this.master = ctx.createGain(); this.master.gain.value = 0;
     const compressor = ctx.createDynamicsCompressor();
     compressor.threshold.value = -18; compressor.knee.value = 20; compressor.ratio.value = 3;
