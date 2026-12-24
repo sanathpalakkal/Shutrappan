@@ -1,0 +1,17 @@
+node_modules/
+.pnpm-store/
+dist/
+.env
+.env.*
+!.env.example
+tmp/
+sourcing/
+output/
+.data/
+test-results/
+*.log
+*.zip
+
+# Personal letter and messages. Kept out of the public repository.
+server/templates/
+.claude/settings.local.json
