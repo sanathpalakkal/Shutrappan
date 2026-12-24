@@ -6,10 +6,9 @@ import { audioManager } from '../audio';
 import { Dialog } from '../components';
 import './keepsakes.css';
 
-export type Keepsake = 'reasons' | 'gallery' | 'gifts' | 'letter' | 'egg';
+export type Keepsake = 'reasons' | 'gallery' | 'gifts' | 'letter';
 interface Props {
   section: Keepsake;
-  index: number;
   role: Role;
   onClose: () => void;
   onLetter: (open: boolean) => void;
@@ -20,7 +19,6 @@ const titles = {
   gallery: 'Little Shutrappan to Big Shutrappan',
   gifts: 'The birthday gift room',
   letter: 'A letter from Sanath',
-  egg: 'A little secret',
 };
 
 const number = (n: number) => String(n).padStart(2, '0');
@@ -276,25 +274,13 @@ function Gifts({ gifts, role }: Pick<Props, 'role'> & { gifts: BirthdayContent['
   </>;
 }
 
-const symbols = [Heart, Moon, CakeSlice, Sun, Flower2, Stars];
-function Egg({ egg, index }: { egg: BirthdayContent['eggs'][number]; index: number }) {
-  const Symbol = symbols[index % symbols.length];
-  return <article className="ks-egg ks-paper">
-    <div className="ks-kicker"><Symbol size={22} strokeWidth={1.3}/> Secret {number(index + 1)} of 06</div>
-    <h3>{egg.title}</h3>
-    <p>{egg.text}</p>
-    {egg.text.includes('[') && <small>Sample message · Personal detail placeholder</small>}
-  </article>;
-}
-
-export function Keepsakes({ section, index, role, onClose, onLetter }: Props) {
+export function Keepsakes({ section, role, onClose, onLetter }: Props) {
   return <Dialog className={'keepsakes ks-' + section + '-panel'} title={titles[section]} onClose={onClose}>
     {section === 'letter' ? <Letter role={role} onLetter={onLetter}/> :
       <PrivateFile<BirthdayContent> key={section + role} url="/api/birthday">{data => {
         if (section === 'reasons') return <Reasons reasons={data.reasons} role={role}/>;
         if (section === 'gallery') return <Album frames={data.gallery}/>;
-        if (section === 'gifts') return <Gifts gifts={data.gifts} role={role}/>;
-        return <Egg index={index} egg={data.eggs[index]}/>;
+        return <Gifts gifts={data.gifts} role={role}/>;
       }}</PrivateFile>}
   </Dialog>;
 }

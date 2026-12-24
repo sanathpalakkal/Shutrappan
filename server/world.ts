@@ -1,5 +1,6 @@
 import { CAKE, BENCH, MEMORY_POINTS, ROLES, SPAWNS, distance, partnerOf } from '../shared/types.ts';
 import type { Action, ActionResult, GardenMode, Role, Vec3, WorldState } from '../shared/types.ts';
+import { BALLOON_COUNT, TREATS } from '../shared/treats.ts';
 import type { WorldStore } from './store.ts';
 
 const okay: ActionResult = { ok: true };
@@ -12,7 +13,7 @@ function freshWorld(now: number): WorldState {
       Shutrappan: { role: 'Shutrappan', position: [...SPAWNS.Shutrappan], rotation: Math.PI, animation: 'idle', online: false, memories: [] },
     },
     ceremony: { phase: 'waiting', ready: [], startAt: null, litAt: null },
-    interaction: null, invitation: null, fed: [], surpriseAt: null, photoAt: null, createdAt: now, serverNow: now,
+    interaction: null, invitation: null, fed: [], surpriseAt: null, photoAt: null, popped: [], unwrapped: [], createdAt: now, serverNow: now,
   };
 }
 
@@ -173,6 +174,21 @@ export class GardenWorld {
       if (!Number.isInteger(action.index) || action.index < 0 || action.index >= MEMORY_POINTS.length) return no('Unknown memory.');
       if (distance(player.position, MEMORY_POINTS[action.index]) > 2.8) return no('Come a little closer to this memory.');
       if (!player.memories.includes(action.index)) player.memories.push(action.index);
+      this.save(); return okay;
+    }
+    // Balloons and gift boxes are shared: either player can open them, once.
+    if (action.type === 'pop' || action.type === 'unwrap') {
+      const popping = action.type === 'pop';
+      if (this.mode !== 'birthday') return no('Unknown interaction.');
+      if (!Number.isInteger(action.index) || action.index < 0 || action.index >= (popping ? BALLOON_COUNT : TREATS.length)) return no('Unknown surprise.');
+      if (this.cinematic()) return no('Enjoy this moment together.');
+      const done = popping ? (this.state.popped ??= []) : (this.state.unwrapped ??= []);
+      if (!done.includes(action.index)) { done.push(action.index); this.save(); }
+      return okay;
+    }
+    if (action.type === 'balloons') {
+      if (this.mode !== 'birthday') return no('Unknown interaction.');
+      this.state.popped = [];
       this.save(); return okay;
     }
     if (this.state.interaction?.kind === 'hold') return no('Let go of each other’s hands first.');

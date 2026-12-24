@@ -464,6 +464,34 @@ test('remote and proxied clients need the selected character code, including on 
   } finally { await f.cleanup(); }
 });
 
+test('balloons and gift boxes open once for both players, refill, persist and reset', async () => {
+  const f = await fixture();
+  try {
+    const pair = await birthdayPair(f);
+    const { sanath: a, shutrappan: b } = pair;
+    const seen = next<WorldState>(b, 'world', state => !!state.popped?.includes(3));
+    assert.equal((await action(a, { type: 'pop', index: 3 })).ok, true);
+    await seen;
+    assert.equal((await action(b, { type: 'pop', index: 3 })).ok, true);
+    assert.equal((await action(b, { type: 'unwrap', index: 10 })).ok, true);
+    for (const value of [{ type: 'pop', index: 24 }, { type: 'pop', index: -1 }, { type: 'unwrap', index: 11 }, { type: 'unwrap', index: 1.5 }] as Action[])
+      assert.equal((await action(a, value)).ok, false);
+    assert.deepEqual(f.server.birthdayWorld.state.popped, [3]);
+    assert.deepEqual(f.server.birthdayWorld.state.unwrapped, [10]);
+    await f.restart();
+    assert.deepEqual(f.server.birthdayWorld.state.popped, [3]);
+    // Gardens saved before this feature have neither list.
+    delete f.server.birthdayWorld.state.popped; delete f.server.birthdayWorld.state.unwrapped;
+    const again = await pair.reconnectA();
+    assert.equal((await action(again, { type: 'pop', index: 0 })).ok, true);
+    assert.equal((await action(again, { type: 'balloons' })).ok, true);
+    assert.deepEqual(f.server.birthdayWorld.state.popped, []);
+    assert.equal((await action(again, { type: 'unwrap', index: 0 })).ok, true);
+    assert.equal((await action(again, { type: 'reset', createdAt: f.server.birthdayWorld.state.createdAt })).ok, true);
+    assert.deepEqual(f.server.birthdayWorld.state.unwrapped, []);
+  } finally { await f.cleanup(); }
+});
+
 test('restarting Chapter 23 resets both players once, preserves chat and leaves the anniversary garden intact', async () => {
   const { ROLES, SPAWNS } = await import('../shared/types.ts');
   const f = await fixture();

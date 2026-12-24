@@ -13,6 +13,7 @@ import { Orchard } from './Orchard';
 import { Avatar } from './Avatar';
 import { useSurfaceTexture } from './SceneFinish';
 import { Bench, CakeTable, Inscription, Lantern, LetterTable, MemoryWalk, Paths, Planting, StringLights, Trees, TREE_POSITIONS, seeded } from './SceneObjects';
+import type { NearProp } from './PhysicsWorld';
 import type { Socket } from 'socket.io-client';
 import { BENCH, CAKE, LETTER, MEMORY_POINTS, ROLES, distance, type Animation, type Player, type Quality, type Role, type Vec3, type WorldState } from '../../shared/types';
 
@@ -27,6 +28,9 @@ export interface GardenProps {
   onNear: (zone:'cake'|'bench'|'letter'|'memory'|'gifts'|'gallery'|'reasons'|null,memoryIndex?:number) => void;
   onReady?: () => void;
   socket?: Socket | null;
+  onPlay?: () => void;
+  onNearProp?: (prop:NearProp|null) => void;
+  onTapProp?: (prop:NearProp,close:boolean) => void;
 }
 const PhysicsWorld = lazy(() => import('./PhysicsWorld'));
 const tmpVec = new THREE.Vector3(), cameraDestination = new THREE.Vector3(), targetDestination = new THREE.Vector3();
@@ -126,7 +130,7 @@ function WalkAndCamera(props: GardenProps & { serverTime:React.MutableRefObject<
   const onInteractRef=useRef(props.onInteract);onInteractRef.current=props.onInteract;
   useEffect(()=>{
     const activeInput=()=>{const el=document.activeElement;return el instanceof HTMLInputElement||el instanceof HTMLTextAreaElement||el?.getAttribute('contenteditable')==='true';};
-    const keydown=(e:KeyboardEvent)=>{if(activeInput()||!latest.current.entered||latest.current.controlsEnabled===false)return;if(['KeyW','KeyA','KeyS','KeyD','ArrowUp','ArrowDown','ArrowLeft','ArrowRight','ShiftLeft','ShiftRight','KeyE'].includes(e.code)){if(e.code==='KeyE'){if(!e.repeat)onInteractRef.current();}else keys.current.add(e.code);e.preventDefault();}};
+    const keydown=(e:KeyboardEvent)=>{if(activeInput()||!latest.current.entered||latest.current.controlsEnabled===false)return;if(['KeyW','KeyA','KeyS','KeyD','ArrowUp','ArrowDown','ArrowLeft','ArrowRight','ShiftLeft','ShiftRight','KeyE',...(latest.current.birthday?['KeyF']:[])].includes(e.code)){if(e.code==='KeyE'){if(!e.repeat)onInteractRef.current();}else if(e.code==='KeyF'){if(!e.repeat)latest.current.onPlay?.();}else keys.current.add(e.code);e.preventDefault();}};
     const keyup=(e:KeyboardEvent)=>keys.current.delete(e.code);const blur=()=>{keys.current.clear();orbit.current.dragging=false;};
     const down=(e:PointerEvent)=>{if(latest.current.controlsEnabled===false)return;orbit.current.dragging=true;orbit.current.x=e.clientX;orbit.current.y=e.clientY;gl.domElement.setPointerCapture(e.pointerId);};
     const move=(e:PointerEvent)=>{if(!orbit.current.dragging||!latest.current.entered)return;orbit.current.yaw-=(e.clientX-orbit.current.x)*.005;orbit.current.pitch=THREE.MathUtils.clamp(orbit.current.pitch+(e.clientY-orbit.current.y)*.004,.17,.98);orbit.current.x=e.clientX;orbit.current.y=e.clientY;};
@@ -221,7 +225,7 @@ function WalkAndCamera(props: GardenProps & { serverTime:React.MutableRefObject<
     }
     if(role&&player&&entered&&clock.elapsedTime-lastNear.current>.25){const p:Vec3=[localPosition.current.x,0,localPosition.current.z];let zone:Parameters<GardenProps['onNear']>[0]=null,index:number|undefined;
       if(props.birthday)zone=BIRTHDAY_STOPS.find(s=>distance(s.at,p)<2.2)?.zone??null;
-      if(zone){}else if(distance(p,CAKE)<(props.birthday?3.45:3.2))zone='cake';else if(distance(p,BENCH)<2.7)zone='bench';else if(distance(p,LETTER)<1.9)zone='letter';else {index=MEMORY_POINTS.findIndex(m=>distance(p,m)<1.8);if(index>=0)zone='memory';else index=undefined;}props.onNear(zone,index);lastNear.current=clock.elapsedTime;}
+      if(zone){}else if(distance(p,CAKE)<(props.birthday?3.45:3.2))zone='cake';else if(distance(p,BENCH)<2.7)zone='bench';else if(distance(p,LETTER)<1.9)zone='letter';else if(!props.birthday){index=MEMORY_POINTS.findIndex(m=>distance(p,m)<1.8);if(index>=0)zone='memory';else index=undefined;}props.onNear(zone,index);lastNear.current=clock.elapsedTime;}
     if(!entered||!role||!player){const a=props.reducedMotion?.46:.46+Math.sin(clock.elapsedTime*.035)*.025;cameraDestination.set(Math.sin(a)*11.8,5.7,Math.cos(a)*11.8);targetDestination.set(0,1.3,-1.5);}
     else if(props.birthday&&player.animation==='sit'){
       const age=world?.surpriseAt?(now-world.surpriseAt)/1000:0;
@@ -330,14 +334,14 @@ function World(props:GardenProps) {
     <Paths revealed={props.world?.ceremony.phase==='complete'} birthday={props.birthday}/>
     {props.birthday?<Orchard quality={props.quality} still={props.reducedMotion}/>:<><Trees quality={props.quality} reducedMotion={props.reducedMotion}/><Planting quality={props.quality}/></>}
     <StringLights halos={props.birthday||props.quality!=='low'}/>
-    {props.birthday?<><BirthdayDecor reducedMotion={props.reducedMotion}/><Border quality={props.quality}/><PathLight/></>:<><Arch/><MemoryWalk/></>}
+    {props.birthday?<><BirthdayDecor/><Border quality={props.quality}/><PathLight/></>:<><Arch/><MemoryWalk/></>}
     <CakeTable world={props.world} serverTime={serverTime} birthdayCake={props.birthday?<><Drapery/><BirthdayCake ceremony={props.world?.ceremony} serverTime={serverTime} reducedMotion={props.reducedMotion} fed={props.world?.fed} feeding={props.world?.interaction?.kind==='feed'?props.world.interaction:null}/></>:null}/>
     {props.birthday?<Furniture/>:<Bench/>}<LetterTable birthday={props.birthday}/>
     {!props.birthday&&[[-4.1,0,2.7],[4.1,0,2.7],[-3.8,0,-3],[3.8,0,-3],[-1.7,0,7],[1.7,0,7]].map((p,i)=><Lantern key={i} position={p as Vec3} light={props.quality!=='low'&&i<2}/>)}
     <Atmosphere birthday={props.birthday} quality={props.quality} reducedMotion={props.reducedMotion} world={props.world} serverTime={serverTime}/>
     {props.entered&&props.world&&ROLES.filter(r=>props.world!.players[r].online).map(r=>{const p=props.world!.players[r];let animation:Animation=p.animation;if(r===key&&walking[r]&&p.animation!=='hold')animation='walk';return <PlayerFigure key={r+props.world!.createdAt} player={p} register={setGroup}><Avatar role={r} posing={posing} birthday={props.birthday} reducedMotion={props.reducedMotion} animation={animation} moving={walking[r]} time={animationTime} wishing={props.birthday&&byCandles(props.world)?props.world!.ceremony.phase:undefined} label={!ceremonyActive&&!(props.birthday&&byCandles(props.world))&&!props.world?.interaction&&distance(props.world!.players.Sanath.position,props.world!.players.Shutrappan.position)>1.15} holdSide={props.world?.interaction?.from===r?'right':'left'} feeding={props.world?.interaction?.from===r} piece={Math.max(0,props.world!.fed.indexOf(r))}/></PlayerFigure>;})}
     <WalkAndCamera key={props.world?.createdAt} {...props} serverTime={serverTime} time={animationTime} groups={groups} onWalking={updateWalking}/>
-    {props.birthday&&<Suspense fallback={null}><PhysicsWorld groups={groups} socket={props.socket} role={props.role} reducedMotion={props.reducedMotion}/></Suspense>}
+    {props.birthday&&<Suspense fallback={null}><PhysicsWorld groups={groups} socket={props.socket} role={props.role} reducedMotion={props.reducedMotion} popped={props.world?.popped} unwrapped={props.world?.unwrapped} round={props.world?.createdAt} active={props.entered&&props.controlsEnabled!==false} onNear={props.onNearProp} onTap={props.onTapProp}/></Suspense>}
     {props.birthday&&props.entered&&props.world&&props.onPhoto&&<GardenPhoto groups={groups} world={props.world} serverTime={serverTime} onPhoto={props.onPhoto}/>} 
   </>;
 }

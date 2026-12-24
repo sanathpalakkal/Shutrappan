@@ -41,7 +41,7 @@
   width:min(510px,55%);pointer-events:none;display:grid;justify-items:center;gap:9px
 }
 .birthday-actions p{font:500 clamp(21px,2vw,32px)/1.22 var(--serif);text-shadow:0 1px 5px #170e24,0 1px 24px #10041d,1px 1px 3px #111}
-.birthday-actions button,.pair-actions button,.secret-row button{
+.birthday-actions button,.pair-actions button,.destinations .refill{
   pointer-events:auto;display:inline-flex;align-items:center;justify-content:center;gap:10px;min-height:43px;
   background:#211433e0;border:1px solid #e4bdea61;font-size:13px;padding:11px 19px;border-radius:28px;color:#fff2e8
 }
@@ -49,14 +49,23 @@
 .birthday-actions .keycap{margin-left:5px}
 .birthday .voice-note{bottom:calc(4% + 115px)}
 .pair-actions{display:grid;grid-template-columns:repeat(2,1fr);gap:12px}
-.pair-actions button:hover,.secret-row button:enabled:hover,.birthday-actions button:not(.primary):enabled:hover{background:#513464}
+.pair-actions button:hover,.destinations .refill:hover,.birthday-actions button:not(.primary):enabled:hover{background:#513464}
 .destinations>button{width:100%;display:flex;align-items:center;text-align:left;gap:17px;padding:14px 5px;border-top:1px solid var(--line);color:var(--gold)}
 .destinations>button:hover{background:#fff1}
 .destinations>button span{flex:1;color:var(--pale);font:500 22px/1.15 var(--serif)}
 .destinations small{display:block;font:11px Manrope,sans-serif;color:var(--muted);margin-top:5px}
-.secret-count{margin:12px 0 5px;color:var(--gold);font-size:14px}
-.secret-row{display:flex;gap:5px;justify-content:space-between}
-.secret-row button{min-height:36px;width:14%;max-width:42px;padding:7px;color:var(--gold)}
+.treat-count{margin:12px 0 5px;color:var(--gold);font-size:14px}
+.treat-shelf{display:grid;grid-template-columns:repeat(6,1fr);gap:7px;list-style:none;margin:0 0 16px;padding:0}
+.treat-shelf li{display:grid;place-items:center;height:42px;border:1px dashed #e4bdea47;border-radius:12px;color:#e4bdea80;font-size:23px}
+.treat-shelf li.found{border:1px solid #f9cd7580;background:#f9cd751c}
+.destinations .refill{width:100%;margin-top:4px;font-size:13px}
+.birthday-actions button.primary{background:#ffccdc;color:#341c39;border-color:#ffdfcc}
+.treat-card{position:absolute;top:15%;left:50%;translate:-50%;display:flex;align-items:center;gap:15px;width:max-content;max-width:min(400px,88vw);padding:13px 23px 13px 16px;border-radius:18px;background:#fdf0dc;color:#4a2745;box-shadow:0 8px 28px #10061e80;pointer-events:none;animation:treat-in .5s ease-out both}
+.treat-card>span{font-size:43px;line-height:1.1}
+.treat-card strong{font:600 23px/1.15 var(--serif)}
+.treat-card p{margin:4px 0 0;font-size:14px;line-height:1.45;color:#6a4662}
+@keyframes treat-in{from{opacity:0;transform:translateY(16px) scale(.94)}}
+.reduce-motion .treat-card{animation:none}
 .birthday .cake-shot{visibility:hidden}
 .cake-count{
   position:absolute;bottom:5%;left:50%;transform:translateX(-50%);pointer-events:none;

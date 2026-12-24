@@ -1,7 +1,7 @@
 import { memo, useEffect, useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
-import { MEMORY_POINTS, type Vec3 } from '../../shared/types';
+import type { Vec3 } from '../../shared/types';
 import { Instanced, seeded } from './SceneObjects';
 import { LightHalos } from './SceneFinish';
 
@@ -179,24 +179,6 @@ const Arch = memo(function Arch(){
   </>;
 });
 
-function SecretHearts({reducedMotion}:{reducedMotion:boolean}){
-  const hearts=useRef<THREE.Group>(null);
-  const map=useMemo(()=>artTexture(192,192,ctx=>{
-    ctx.fillStyle='#ffe4d1';ctx.shadowBlur=34;ctx.shadowColor='#ff4b91';
-    ctx.beginPath();ctx.moveTo(96,150);ctx.bezierCurveTo(-34,59,73,13,96,66);
-    ctx.bezierCurveTo(119,13,226,59,96,150);ctx.fill();ctx.fill();
-    ctx.strokeStyle='#ffae9c';ctx.lineWidth=5;ctx.stroke();
-  }),[]);
-  useEffect(()=>()=>map.dispose(),[map]);
-  useFrame(({clock})=>{
-    if(hearts.current) hearts.current.position.y=reducedMotion?0:Math.sin(clock.elapsedTime*1.5)*.085;
-  });
-  return <group ref={hearts}>{MEMORY_POINTS.map(([x,,z],i)=>
-    <sprite key={i} position={[x,.96,z]} scale={[.50,.50,1]}>
-      <spriteMaterial map={map} transparent depthWrite={false} toneMapped={false}/>
-    </sprite>)}</group>;
-}
-
 function Stations() {
   const cards=useMemo(()=>new THREE.BoxGeometry(1,1,1),[]);
   const seals=useMemo(()=>new THREE.SphereGeometry(1,8,6),[]);
@@ -208,10 +190,6 @@ function Stations() {
       wax.push({p:[x,.099,z]});
       lanterns.push({p:[x,.27,z]});
     };
-    for(const [x,,z] of MEMORY_POINTS){
-      marker(x,z);
-      for(let i=0;i<7;i++)flowers.push({p:[x+Math.cos(i)*.25,.16,z+Math.sin(i)*.25],s:[.13,.125,.12],color:i%2?blush:lilac});
-    }
     for(let i=0;i<12;i++) for(const side of [-1,1]) marker(side*(i<5?1.4:2.18),-4-i*.78);
     for(let i=0;i<9;i++) for(const side of [-1,1]) marker(side*2.38,4.45+i);
     // A hanging row of instant prints and a rack of sealed love notes.
@@ -250,9 +228,9 @@ function Stations() {
   </>;
 }
 
-export const BirthdayDecor=memo(function BirthdayDecor({reducedMotion}:{reducedMotion:boolean}){
+export const BirthdayDecor=memo(function BirthdayDecor(){
   return <>
     <Arch/>
-    <SecretHearts reducedMotion={reducedMotion}/><Stations/>
+    <Stations/>
   </>;
 });

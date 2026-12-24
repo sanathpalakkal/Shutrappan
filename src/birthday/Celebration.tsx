@@ -1,7 +1,9 @@
-import { useEffect, useState } from 'react';
-import { CakeSlice, Camera, ChevronRight, Download, Flame, Gift, Heart, Images, Mail, Moon, Sparkles, Wind } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
+import { CakeSlice, Camera, ChevronRight, Download, Flame, Gift, Heart, Images, Mail, Moon, PartyPopper, Scissors, Sparkles, Wind } from 'lucide-react';
 import { CAKE, distance, partnerOf, type Action, type Role, type WorldState } from '../../shared/types';
+import { BALLOON_COUNT, TREATS } from '../../shared/treats';
 import { Dialog } from '../components';
+import type { NearProp } from '../world/PhysicsWorld';
 import type { Keepsake } from './Keepsakes';
 import { audioManager } from '../audio';
 
@@ -33,17 +35,46 @@ const places = [
   ['letter', Mail, 'A letter from Sanath', 'On the table to the right of the cake'],
 ] as const;
 
-export function Explore({role, found, open, revisit, close}:{role:Role;found:number[];open:(s:Keepsake)=>void;revisit:(i:number)=>void;close:()=>void}) {
+export function Explore({role, world, act, open, close}:{role:Role;world:WorldState;act:(a:Action)=>void;open:(s:Keepsake)=>void;close:()=>void}) {
+  const found=world.unwrapped??[],popped=world.popped?.length??0;
   return <Dialog title="Your little world" onClose={close} className="destinations">
     <p className="panel-intro">Walk to each spot or open it here. Meet by the cake for a wish, then sit together by the lake for the fireworks.</p>
     {places.map(([key,Icon,title,hint])=>
       <button key={key} disabled={key==='letter' && role!=='Shutrappan'} onClick={()=>open(key)}>
         <Icon size={22}/><span>{title}<small>{key==='letter' && role!=='Shutrappan'?'Sealed for Shutrappan':hint}</small></span><ChevronRight size={16}/>
       </button>)}
-    <p className="secret-count">Hidden notes · {found.length}/6</p>
-    <p className="panel-intro">Follow the frames on the left path. Reopen your discoveries here.</p>
-    <div className="secret-row">{Array.from({length:6},(_,i)=><button key={i} onClick={()=>revisit(i)} disabled={!found.includes(i)} aria-label={'Secret '+(i+1)}>{found.includes(i)?<Heart size={16}/>:i+1}</button>)}</div>
+    <p className="treat-count">Little gifts · {found.length}/{TREATS.length}</p>
+    <p className="panel-intro">Walk up to any gift box and cut its ribbon. Each one hides something small.</p>
+    <ul className="treat-shelf">{TREATS.map(({icon,name},i)=><li key={name} className={found.includes(i)?'found':''} title={found.includes(i)?name:undefined}
+      aria-label={found.includes(i)?name:'Still wrapped'}>{found.includes(i)?icon:<Gift size={17} strokeWidth={1.4}/>}</li>)}</ul>
+    <p className="treat-count">Balloons popped · {popped}/{BALLOON_COUNT}</p>
+    <p className="panel-intro">Tap a balloon to pop it.</p>
+    {popped>0&&<button className="refill" onClick={()=>{act({type:'balloons'});close()}}><PartyPopper size={17}/> Blow up new balloons</button>}
   </Dialog>;
+}
+
+// A short card on both screens whenever either player opens a gift box.
+export function TreatReveal({world}:{world:WorldState}) {
+  const [shown,setShown]=useState<number|null>(null);
+  const seen=useRef<{round:number;list:number[]}|null>(null);
+  useEffect(()=>{
+    const list=world.unwrapped??[],before=seen.current;
+    seen.current={round:world.createdAt,list};
+    if(!before||before.round!==world.createdAt){setShown(null);return;}
+    const fresh=list.filter(i=>!before.list.includes(i));
+    if(!fresh.length)return;
+    const i=fresh[fresh.length-1];
+    // Wait for the lid to lift. Later gifts simply take over the card.
+    setTimeout(()=>{if(seen.current?.round===world.createdAt)setShown(i)},1100);
+  },[world.unwrapped,world.createdAt]);
+  useEffect(()=>{
+    if(shown===null)return;
+    const timer=setTimeout(()=>setShown(null),5000);
+    return ()=>clearTimeout(timer);
+  },[shown]);
+  if(shown===null||!TREATS[shown])return null;
+  const {icon,name,line}=TREATS[shown];
+  return <div className="treat-card" role="status" key={shown}><span aria-hidden="true">{icon}</span><div><strong>{name}</strong><p>{line}</p></div></div>;
 }
 
 interface Shared { role: Role; world: WorldState; act:(a:Action)=>void }
@@ -70,8 +101,8 @@ export function cakeAction(role:Role,world:WorldState):Action|null {
   return null;
 }
 
-export function BirthdayActions({role,world,act,zone,interact,index,now,open,photo,muted}:Shared & {
-  zone:Zone;interact:()=>void; index:number; now:number;
+export function BirthdayActions({role,world,act,zone,interact,near,play,now,open,photo,muted}:Shared & {
+  zone:Zone;interact:()=>void; near:NearProp|null; play:()=>void; now:number;
   open:(panel:BirthdayPanel|'music')=>void; photo:string; muted:boolean;
 }) {
   const {ceremony,interaction,invitation,players}=world;
@@ -89,6 +120,9 @@ export function BirthdayActions({role,world,act,zone,interact,index,now,open,pho
   const canShare=online&&complete&&!world.fed.includes(role)&&!seated&&players[partner].animation!=='sit'&&distance(players[role].position,players[partner].position)<=3.5;
   return <>
     <div className="birthday-actions" aria-live="polite">
+      {near&&!seated&&(!interaction||interaction.kind==='hold')&&!(atCake&&phase==='lit')&&<button className="primary" onClick={play}>
+        {near.kind==='gift'?<><Scissors size={17}/> Cut the ribbon</>:<><PartyPopper size={17}/> Pop a balloon</>} <span className="keycap">F</span>
+      </button>}
       {interaction ? <>
         <p>{interaction.kind==='dance'?'One birthday dance, just us.':interaction.kind==='hug'?'Right here. With you.':interaction.kind==='feed'?'The sweetest bite is yours.':interaction.from===role?'Lead the way, hand in hand.':partner+' is leading the way.'}</p>
         {(interaction.kind==='hold'||interaction.kind==='dance')&&<button onClick={()=>act({type:'release'})}>{interaction.kind==='hold'?'Let go gently':'End dance'}</button>}
@@ -102,7 +136,7 @@ export function BirthdayActions({role,world,act,zone,interact,index,now,open,pho
       </div> : zone==='bench' ? <>
         {seated&&complete&&online&&players[partner].animation==='sit' ? <button className="primary" onClick={()=>act({type:'surprise'})}><Sparkles size={17}/>{world.surpriseAt?'Replay fireworks':'Watch fireworks together'}</button> : seated?<p>{complete?'Waiting for '+partner+' to sit beside you.':'Cut the cake together to unlock fireworks.'}</p>:null}
         <button onClick={interact}><Moon size={16}/>{seated?'Stand up':'Sit by the lake'}</button>
-      </> : zone==='memory' ? <button onClick={interact}><Sparkles size={17}/> Hidden note {index+1} <span className="keycap">E</span></button>
+      </>
       : place ? <button onClick={interact}><Heart size={16}/>{place[2]} <span className="keycap">E</span></button>
       : canShare ? <button onClick={()=>act({type:'feed'})}><CakeSlice size={17}/> Give cake to {partner}</button>
       : <p>{complete?'Sit together by the lake for fireworks.':online?'Meet by the birthday cake.':'Explore the garden while you wait.'}</p>}

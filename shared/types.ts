@@ -11,13 +11,13 @@ export interface Invitation { kind: PairAction; from: Role; expiresAt: number; }
 export interface ChatMessage { id: string; from: Role; text: string; at: number; }
 export interface WorldState {
   players: Record<Role, Player>; ceremony: Ceremony; interaction: Interaction | null;
-  invitation: Invitation | null; fed: Role[]; surpriseAt: number | null; photoAt?: number | null; createdAt: number; resetAt?: number; serverNow: number;
+  invitation: Invitation | null; fed: Role[]; surpriseAt: number | null; photoAt?: number | null; popped?: number[]; unwrapped?: number[]; createdAt: number; resetAt?: number; serverNow: number;
 }
-export type Action = { type: 'ready' | 'wave' | 'sit' | 'stand' | 'release' | 'feed' | 'surprise' | 'light' | 'blow' | 'photo' }
+export type Action = { type: 'ready' | 'wave' | 'sit' | 'stand' | 'release' | 'feed' | 'surprise' | 'light' | 'blow' | 'photo' | 'balloons' }
   | { type: 'request'; kind: PairAction }
   | { type: 'respond'; accept: boolean }
   | { type: 'reset'; createdAt: number }
-  | { type: 'memory'; index: number };
+  | { type: 'memory' | 'pop' | 'unwrap'; index: number };
 export interface ActionResult { ok: boolean; error?: string; }
 export interface AuthResult { ok: boolean; role?: Role; error?: string; requiresCode?: boolean; }
 export type Quality = 'low' | 'medium' | 'high';

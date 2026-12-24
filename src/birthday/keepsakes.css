@@ -145,7 +145,7 @@ dialog.panel.keepsakes::backdrop { background: #10081dae; backdrop-filter: blur(
 .ks-notes button.ks-open span { background: transparent; color: #5d314a; box-shadow: none }
 .ks-notes button.ks-open svg { position: absolute; right: 3px; bottom: 3px; color: #652048 }
 .ks-count { font-size: 13px; display: flex; gap: 5px; align-items: center; justify-content: center; color: var(--ks-gold) }
-.ks-card, .ks-egg {
+.ks-card {
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -159,10 +159,6 @@ dialog.panel.keepsakes::backdrop { background: #10081dae; backdrop-filter: blur(
 }
 .keepsakes .ks-card p { font: 400 clamp(24px,5vw,32px)/1.32 var(--ks-script) }
 .ks-card > span { color: var(--ks-rose); font: 400 26px/1.2 var(--ks-script); transform: rotate(-5deg) }
-.ks-egg .ks-kicker { flex-direction: column }
-.keepsakes .ks-egg h3 { line-height: 1.4 }
-.keepsakes .ks-egg p { font: 500 clamp(20px,4vw,25px)/1.6 var(--serif) }
-.ks-egg small { margin-top: 0 }
 
 /* Timeline and instant prints */
 .ks-scene { touch-action: pan-y pinch-zoom }

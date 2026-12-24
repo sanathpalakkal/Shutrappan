@@ -146,9 +146,11 @@ try{
  console.log('dance');
  await press(a,'Together');await press(a,'Hold hands');await press(d,'Take my hand');await press(a,'Let go gently');
  await press(d,'Together');await press(d,'Hug');await press(a,'Hug her');await wait(7700);console.log('hug/hold');
- await scene('Sanath',-7,4); await scene('Shutrappan',-7,4);
- await Promise.all([a,d].map(async p=>{await p.locator('.birthday-actions button').filter({hasText:'Hidden note'}).click();await p.locator('.ks-egg').waitFor();await exit(p)}));
- console.log('eggs');
+ await scene('Sanath',-3.3,6.6); await scene('Shutrappan',3.3,6.6);
+ await Promise.all([a,d].map(p=>p.locator('.birthday-actions button').filter({hasText:'Cut the ribbon'}).click()));
+ await Promise.all([a,d].map(p=>p.locator('.treat-card').waitFor()));assert.equal(w.state.unwrapped.length,2);
+ await a.locator('.birthday-actions button').filter({hasText:'Pop a balloon'}).click();await wait(500);assert.equal(w.state.popped.length,1);
+ console.log('balloons and little gifts');
  await scene('Sanath',-.8,2.4);await scene('Shutrappan',.8,2.4);
  await a.locator('.birthday-actions button.primary').click();
  await wait(2900);await snap(d,'lit');await d.locator('.birthday-actions button.primary').filter({hasText:'Blow'}).click();

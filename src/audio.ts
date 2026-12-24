@@ -196,6 +196,29 @@ class AnniversaryAudio {
     [79, 83, 86].forEach((note, index) => this.strike(note, now + index * .18, 3.6, 'bells', .14, index * .22 - .22, true));
   }
 
+  // A balloon pop: a sharp burst of noise over a quick falling thump.
+  pop(): void {
+    if (!this.context || this.context.state !== 'running' || this.settings.paused) return;
+    const ctx = this.context, at = ctx.currentTime + .01;
+    const burst = ctx.createBuffer(1, Math.floor(ctx.sampleRate * .09), ctx.sampleRate), data = burst.getChannelData(0);
+    for (let i = 0; i < data.length; i++) data[i] = (Math.random() * 2 - 1) * (1 - i / data.length) ** 5;
+    const source = ctx.createBufferSource(); source.buffer = burst;
+    const thump = ctx.createOscillator();
+    thump.frequency.setValueAtTime(460, at); thump.frequency.exponentialRampToValueAtTime(85, at + .08);
+    const gain = ctx.createGain();
+    gain.gain.setValueAtTime(.34, at); gain.gain.exponentialRampToValueAtTime(.0001, at + .13);
+    source.connect(gain); thump.connect(gain); gain.connect(this.master!);
+    source.start(at); thump.start(at); thump.stop(at + .14);
+    thump.onended = () => { source.disconnect(); thump.disconnect(); gain.disconnect(); };
+  }
+
+  // Two quick snips of the ribbon scissors.
+  snip(): void {
+    if (!this.context || this.context.state !== 'running' || this.settings.paused) return;
+    const now = this.context.currentTime + .02;
+    [0, .24].forEach(delay => this.strike(103, now + delay, .09, 'bells', .07, 0, true));
+  }
+
   private buildGraph(): void {
     const AudioCtor = window.AudioContext || (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
     if (!AudioCtor) throw new Error('This browser does not support audio. Try a recent Safari, Chrome, or Firefox.');

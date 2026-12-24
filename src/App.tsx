@@ -7,7 +7,8 @@ import { memories } from './content';
 import { useVoice } from './useVoice';
 import { useWorld } from './useWorld';
 import { ChapterMark, CoverMark, Fullscreen, Opening, Preparing } from './birthday/Opening';
-import { BirthdayActions, cakeAction, Explore, Finale, Snapshot, Together, useBirthdaySong, type BirthdayPanel, type Zone } from './birthday/Celebration';
+import type { NearProp } from './world/PhysicsWorld';
+import { BirthdayActions, cakeAction, Explore, Finale, Snapshot, Together, TreatReveal, useBirthdaySong, type BirthdayPanel, type Zone } from './birthday/Celebration';
 import { Keepsakes, syncKeepsakeReset, type Keepsake } from './birthday/Keepsakes';
 const birthday = !/^\/anniversary\/?$/.test(location.pathname);
 const entryRoles: Role[] = birthday ? ['Shutrappan', 'Sanath'] : ['Sanath', 'Shutrappan'];
@@ -38,6 +39,7 @@ export default function App() {
   const [code,setCode] = useState('');
   const [unsealed,setUnsealed] = useState(false);
   const [photo,setPhoto] = useState('');
+  const [nearProp,setNearProp] = useState<NearProp | null>(null);
   const [playing,setPlaying] = useState(false);
   const { role, world, connection } = room;
   const [panel, setPanel] = useState<Panel>(null);
@@ -186,7 +188,7 @@ export default function App() {
   const enter = () => { setPanel('login'); void startAudio(); };
   const chooseCharacter = async (person: Role) => { if (joining || connection === 'connecting') return; setSelectedRole(person); setJoining(true); void startAudio(); await room.login(person,code.trim()); setCode(''); setJoining(false); };
   const onNear = useCallback((next: Zone, index?: number) => { setZone(next); if (index !== undefined) setNearMemory(index); }, []);
-  const inspectMemory = async (index: number) => { const result = await room.action({ type: 'memory', index }); if (result.ok) { setOpenMemory(index); setPanel(birthday?'egg':'memory'); } };
+  const inspectMemory = async (index: number) => { const result = await room.action({ type: 'memory', index }); if (result.ok) { setOpenMemory(index); setPanel('memory'); } };
   const interact = () => {
     if (panel || busy || connection !== 'online') return;
     if (birthday && zone==='cake' && role && world) {
@@ -198,6 +200,13 @@ export default function App() {
     else if (zone === 'memory') void inspectMemory(nearMemory);
     else if (zone === 'letter') { if (role === 'Shutrappan') setPanel('letter'); else room.setNotice('This letter is waiting for Shutrappan.'); }
     else if (zone === 'bench') void room.action({ type: mine?.animation === 'sit' ? 'stand' : 'sit' });
+  };
+  const play = (prop: NearProp | null = nearProp) => {
+    if (!prop || panel || connection !== 'online') return;
+    void room.action({ type: prop.kind === 'gift' ? 'unwrap' : 'pop', index: prop.index });
+  };
+  const tapProp = (prop: NearProp, close: boolean) => {
+    if (close) play(prop); else room.setNotice('Walk a little closer to open this gift.');
   };
   const updateAudio = (key: 'volume' | 'muted' | 'paused', value: number | boolean) => {
     if (key === 'volume') audioManager.setVolume(value as number);
@@ -211,7 +220,7 @@ export default function App() {
   const memory = memories[openMemory];
 
   return <main className={`experience ${birthday?'birthday':''} ${entered ? 'is-entered' : 'is-welcome'} ${reducedMotion ? 'reduce-motion' : ''} ${graphicsFailed ? 'graphics-failed' : ''} ${mine?.animation === 'sit' ? 'is-seated' : ''}`}>
-    {(!birthday || entered) && <div className={`world-view ${loaded ? 'is-loaded' : ''}`}><SceneBoundary onError={() => { setLoaded(true); setGraphicsFailed(true); }}><Suspense fallback={null}><Garden birthday={birthday} onPhoto={savePhoto} world={world} role={role} entered={entered} quality={quality} reducedMotion={reducedMotion} input={input} onMove={room.move} socket={room.socket} onInteract={interact} onNear={onNear} onReady={() => setLoaded(true)} controlsEnabled={controlsEnabled} /></Suspense></SceneBoundary></div>}
+    {(!birthday || entered) && <div className={`world-view ${loaded ? 'is-loaded' : ''}`}><SceneBoundary onError={() => { setLoaded(true); setGraphicsFailed(true); }}><Suspense fallback={null}><Garden birthday={birthday} onPhoto={savePhoto} world={world} role={role} entered={entered} quality={quality} reducedMotion={reducedMotion} input={input} onMove={room.move} socket={room.socket} onInteract={interact} onPlay={() => play()} onNearProp={setNearProp} onTapProp={tapProp} onNear={onNear} onReady={() => setLoaded(true)} controlsEnabled={controlsEnabled} /></Suspense></SceneBoundary></div>}
     {birthday && entered && !loaded && <Preparing/>}
     <div className="vignette" aria-hidden="true" />
     <header className={birthday && (world?.ceremony.phase==='cut'||world?.ceremony.phase==='countdown')?'topbar cake-shot':'topbar'}>{birthday ? (entered ? <ChapterMark/> : <CoverMark/>) : <Brand />}
@@ -250,10 +259,11 @@ export default function App() {
       {world?.ceremony.phase === 'cut' && (!birthday||elapsed>=9090) && <div className="cinematic-overlay celebration"><span className="eyebrow">SANATH × SHUTRAPPAN</span><h2>{birthday?'Happy 23rd Birthday, Shutrappan!':'Happy Anniversary.'}</h2><p>{birthday?'A whole sky full of wishes for you.':'Two years. And I’d choose you all over again.'}</p></div>}
       {!birthday && world?.interaction?.kind === 'feed' && <div className="moment-caption">Distance can’t stop us from sharing this moment.</div>}
       {!birthday && world?.interaction?.kind === 'hug' && <div className="moment-caption">Right here. With you.</div>}
+      {birthday && world && <TreatReveal world={world}/>}
       {birthday && inFinale && <Finale elapsed={surpriseElapsed}/>}
       {!birthday && inFinale && <div className="cinematic-overlay finale" key={Math.floor(surpriseElapsed / 6500)}><span className="eyebrow">A NEW CHAPTER, THE SAME US</span>{surpriseElapsed >= 19500 && surpriseElapsed < 29000 ? <><div className="ending-lines"><p>730+ days.</p><p>Thousands of conversations.</p><p>Countless memories.</p></div><h2 className="final-thought">And somehow, this still feels<br/>like the beginning.</h2></> : <><h2>{surpriseElapsed < 6500 ? 'Chapter 2 Complete.' : surpriseElapsed < 13000 ? 'Ready for Chapter 3?' : surpriseElapsed < 19500 ? 'I choose you. Again.' : surpriseElapsed < 36000 ? 'Happy 2nd Anniversary.' : 'See you in Chapter 3.'}</h2><p>{surpriseElapsed >= 29000 ? 'Sanath × Shutrappan' : 'Under the same sky. Always.'}</p></>}</div>}
       {(!busy || birthday && !!world?.interaction) && !inFinale && <>
-        {birthday && world && role ? <BirthdayActions role={role} world={world} act={room.action} zone={zone} interact={interact} index={nearMemory} now={now+room.offset.current} open={setPanel} photo={photo} muted={audio.muted||audio.paused||!audio.volume}/> : <>
+        {birthday && world && role ? <BirthdayActions role={role} world={world} act={room.action} zone={zone} interact={interact} near={nearProp} play={() => play()} now={now+room.offset.current} open={setPanel} photo={photo} muted={audio.muted||audio.paused||!audio.volume}/> : <>
         <div className="place-label"><span className="tiny-line"/><span>{zone === 'bench' ? 'THE LAKESIDE' : zone === 'memory' ? 'OUR STORY' : zone === 'letter' ? 'FOR YOU' : 'THE ANNIVERSARY GARDEN'}</span><small><Moon size={12}/> {world && now - world.createdAt > 240000 ? 'Beneath the stars' : 'A little after sunset'}</small></div>
         <div className="bottom-center">
           {zone === 'cake' && !cakeComplete ? <div className="interaction-card"><span className="eyebrow">A MOMENT MADE FOR TWO</span><h3>Ready to cut our anniversary cake?</h3><p>{partnerOnline ? world?.ceremony.ready.includes(partner) ? `${partner} is ready. Just waiting for you.` : 'Both of us. One little wish.' : `Let’s wait for ${partner}. There’s no hurry.`}</p><button className="primary" disabled={!partnerOnline || world?.ceremony.ready.includes(role!)} onClick={() => void room.action({ type: 'ready' })}>{world?.ceremony.ready.includes(role!) ? <><Check size={17}/> Waiting for your love…</> : <>I’m Ready <span className="keycap">E</span></>}</button><div className="readiness"><span className={world?.ceremony.ready.includes('Sanath') ? 'ready' : ''}>Sanath {world?.ceremony.ready.includes('Sanath') ? <Check size={12}/> : <i/>}</span><span className={world?.ceremony.ready.includes('Shutrappan') ? 'ready' : ''}>Shutrappan {world?.ceremony.ready.includes('Shutrappan') ? <Check size={12}/> : <i/>}</span></div></div>
@@ -275,8 +285,8 @@ export default function App() {
     </>}
     {room.notice && <div className="toast" role="status">{room.notice}<button onClick={() => room.setNotice('')} aria-label="Dismiss"><X size={15}/></button></div>}
 
-    {birthday && role && panel && ['letter','egg','gallery','gifts','reasons'].includes(panel) && <Keepsakes role={role} index={openMemory} section={panel as Keepsake} onClose={close} onLetter={setUnsealed}/>}
-    {panel==='explore' && role && <Explore role={role} found={mine?.memories??[]} open={setPanel} revisit={i=>{setOpenMemory(i);setPanel('egg')}} close={close}/>}
+    {birthday && role && panel && ['letter','gallery','gifts','reasons'].includes(panel) && <Keepsakes role={role} section={panel as Keepsake} onClose={close} onLetter={setUnsealed}/>}
+    {panel==='explore' && role && world && <Explore role={role} world={world} act={room.action} open={setPanel} close={close}/>}
     {panel==='together' && role && world && <Together role={role} world={world} act={room.action} close={close}/>}
     {panel==='snapshot' && <Snapshot photo={photo} close={close}/>}
     {panel === 'login' && <Dialog title="Choose your character." onClose={close} className="login-panel">
@@ -302,7 +312,7 @@ export default function App() {
       </button>}
       <div className="controls-guide"><h3>Find your way</h3><p><kbd>W A S D</kbd> or <kbd>↑ ↓ ← →</kbd> Walk</p><p><kbd>Shift</kbd> Walk a little faster <kbd>E</kbd> Interact</p><p>Drag to turn your view. Scroll to zoom.</p><p className="mobile-copy">On a phone: left thumb to walk, drag the garden to look.</p></div>{entered && <div className="settings-footer"><span><CheckCheck size={16}/> Your story saves itself.</span><button className="text-button" onClick={() => void leave()}>Leave the garden</button></div>}</Dialog>}
     {birthday && world && panel === 'reset' && <Dialog title="Reset the birthday?" onClose={close} className="reset-panel">
-      <p className="panel-intro">Both players will return to the entrance. The cake, hidden notes, gifts, 23 reasons and fireworks will start over.</p>
+      <p className="panel-intro">Both players will return to the entrance. The cake, balloons, gifts, 23 reasons and fireworks will start over.</p>
       <p className="panel-intro">You’ll keep your chat, photos, settings and anniversary progress. This reset can’t be undone.</p>
       <button className="primary full" disabled={resetting || connection !== 'online'} onClick={() => void resetBirthday()}>
         <RotateCcw size={17}/> {resetting ? 'Resetting…' : 'Reset for both'}
