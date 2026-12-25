@@ -11,6 +11,7 @@ import { ChapterMark, CoverMark, Fullscreen, Opening, Preparing } from './birthd
 import type { NearProp } from './world/PhysicsWorld';
 import { BirthdayActions, cakeAction, Explore, Finale, Snapshot, Together, TreatReveal, useBirthdaySong, type BirthdayPanel, type Zone } from './birthday/Celebration';
 import { GoodNight, useNight } from './birthday/GoodNight';
+import { SharedSong } from './birthday/SharedSong';
 import { Keepsakes, syncKeepsakeReset, type Keepsake } from './birthday/Keepsakes';
 const birthday = !/^\/anniversary\/?$/.test(location.pathname);
 const entryRoles: Role[] = birthday ? ['Shutrappan', 'Sanath'] : ['Sanath', 'Shutrappan'];
@@ -83,7 +84,8 @@ export default function App() {
   const inFinale = surpriseElapsed >= 0 && surpriseElapsed < 42000;
   const nightAt = role && mine?.animation === 'rest' ? world?.goodnight?.[role] : undefined;
   const nightElapsed = nightAt ? now + room.offset.current - nightAt : -1;
-  const nightNote = useNight(birthday && mine?.animation === 'rest', world?.songAt, room.offset);
+  const [songPlaying, setSongPlaying] = useState(false);
+  const night = useNight(birthday && mine?.animation === 'rest', world?.songAt, room.offset);
   const close = () => { setCode(''); setPanel(null); };
   const resetBirthday = async () => {
     if (!world || resetting) return;
@@ -172,7 +174,7 @@ export default function App() {
     if (zone === 'cake' && partnerOnline) mood = 'cake';
     if (zone === 'memory' || panel === 'memory') mood = 'memory';
     if (mine?.animation === 'sit' || mine?.animation === 'eat') mood = 'sitting';
-    if (mine?.animation === 'rest') mood = 'lullaby';
+    if (mine?.animation === 'rest') mood = songPlaying ? 'earphones' : 'lullaby';
     if (world?.interaction?.kind === 'hold') mood = 'holding';
     if (world?.interaction?.kind === 'hug') mood = 'hug';
     if (world?.interaction?.kind === 'feed') mood = 'feeding';
@@ -182,7 +184,7 @@ export default function App() {
     if (panel === 'ending' || world?.surpriseAt && mine?.animation === 'sit') mood = 'ending';
     if (panel === 'letter'||unsealed) mood = 'letter';
     audioManager.setMood(mood);
-  }, [entered, partnerOnline, zone, panel, unsealed, mine?.animation, world?.interaction?.kind, world?.ceremony.phase, cakeComplete, elapsed < 20000, inFinale, !!world?.surpriseAt]);
+  }, [entered, partnerOnline, zone, panel, unsealed, mine?.animation, world?.interaction?.kind, world?.ceremony.phase, cakeComplete, elapsed < 20000, inFinale, !!world?.surpriseAt, songPlaying]);
   useEffect(() => {
     audioManager.setEnvironment({ lake: mine ? Math.max(0, Math.min(1, (-mine.position[2] - 3) / 11)) : .1, night: .6, walking: mine?.animation === 'walk' });
   }, [mine?.position[2], mine?.animation]);
@@ -271,7 +273,8 @@ export default function App() {
       {birthday && world && <TreatReveal world={world}/>}
       {birthday && inFinale && <Finale elapsed={surpriseElapsed}/>}
       {!birthday && inFinale && <div className="cinematic-overlay finale" key={Math.floor(surpriseElapsed / 6500)}><span className="eyebrow">A NEW CHAPTER, THE SAME US</span>{surpriseElapsed >= 19500 && surpriseElapsed < 29000 ? <><div className="ending-lines"><p>730+ days.</p><p>Thousands of conversations.</p><p>Countless memories.</p></div><h2 className="final-thought">And somehow, this still feels<br/>like the beginning.</h2></> : <><h2>{surpriseElapsed < 6500 ? 'Chapter 2 Complete.' : surpriseElapsed < 13000 ? 'Ready for Chapter 3?' : surpriseElapsed < 19500 ? 'I choose you. Again.' : surpriseElapsed < 36000 ? 'Happy 2nd Anniversary.' : 'See you in Chapter 3.'}</h2><p>{surpriseElapsed >= 29000 ? 'Sanath × Shutrappan' : 'Under the same sky. Always.'}</p></>}</div>}
-      {birthday && role && nightAt && <GoodNight role={role} note={nightNote} elapsed={nightElapsed} wake={() => void room.action({ type: 'stand' })}/>}
+      {birthday && mine?.animation === 'rest' && world?.songAt && night.loaded && !night.music && <SharedSong key={world.songAt} startAt={world.songAt - room.offset.current} volume={audio.muted || audio.paused ? 0 : Math.min(1, audio.volume * 2.5)} onPlaying={setSongPlaying}/>}
+      {birthday && role && nightAt && <GoodNight role={role} note={night.note} elapsed={nightElapsed} wake={() => void room.action({ type: 'stand' })}/>}
       {(!busy || birthday && !!world?.interaction) && !inFinale && !nightAt && <>
         {birthday && world && role ? <BirthdayActions role={role} world={world} act={room.action} zone={zone} interact={interact} near={nearProp} play={() => play()} now={now+room.offset.current} open={setPanel} photo={photo} muted={audio.muted||audio.paused||!audio.volume}/> : <>
         <div className="place-label"><span className="tiny-line"/><span>{zone === 'bench' ? 'THE LAKESIDE' : zone === 'memory' ? 'OUR STORY' : zone === 'letter' ? 'FOR YOU' : 'THE ANNIVERSARY GARDEN'}</span><small><Moon size={12}/> {world && now - world.createdAt > 240000 ? 'Beneath the stars' : 'A little after sunset'}</small></div>

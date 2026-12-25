@@ -145,7 +145,7 @@ export function BirthdayActions({role,world,act,zone,interact,near,play,now,open
         <button onClick={interact}>Stand up <span className="keycap">E</span></button>
       </>
       : lying ? <>
-        <p>{players[partner].animation==='rest'&&online?'One song, one pair of earphones, just us.':'One earphone is yours. The other is waiting for '+partner+'.'}</p>
+        <p>{world.songAt?'One song, one pair of earphones, just us.':'One earphone is yours. The other is waiting for '+partner+'.'}</p>
         <button className="primary" onClick={()=>act({type:'goodnight'})}><MoonStar size={17}/> Say good night</button>
         <button onClick={interact}>Get up <span className="keycap">E</span></button>
       </>

@@ -22,7 +22,7 @@ const files = ['birthday.json', 'birthday-letter.json', ...new Set(media.filter(
 for (const file of ['letter.json', 'goodnight.json']) if (existsSync(join(dataDir, file))) files.push(file);
 if (night.music) {
   if (existsSync(join(dataDir, 'photos', night.music))) files.push('photos/' + night.music);
-  else console.warn(`The good night song photos/${night.music} is not there yet. The lullaby will play instead.`);
+  else console.warn(`The good night song photos/${night.music} is not there yet. The YouTube song will play instead.`);
 }
 const missing = files.filter(file => !existsSync(join(dataDir, file)));
 if (missing.length) throw new Error('These files are missing from the data directory: ' + missing.join(', '));

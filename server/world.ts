@@ -180,6 +180,7 @@ export class GardenWorld {
       if (player.animation === 'rest') {
         player.animation = 'idle';
         player.position = restExit(role);
+        this.state.songAt = null;
         delete this.state.goodnight?.[role];
         this.movement.set(role, { at: now, credit: 0.8 });
       }
@@ -239,8 +240,8 @@ export class GardenWorld {
         player.position = restSpot(role);
         player.rotation = Math.PI;
         delete this.state.goodnight?.[role];
-        // Whoever comes second gets the other earbud, and it starts again for both.
-        this.state.songAt = now + SONG_DELAY;
+        // The song waits until each of them has an earbud.
+        this.state.songAt = ROLES.every(r => this.state.players[r].online && this.state.players[r].animation === 'rest') ? now + SONG_DELAY : null;
         break;
       case 'goodnight': {
         if (this.mode !== 'birthday') return no('Unknown interaction.');

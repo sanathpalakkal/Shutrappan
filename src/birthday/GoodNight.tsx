@@ -7,13 +7,13 @@ import { audioManager } from '../audio';
 
 // Asked for on lying down, so the words are ready when the star has passed.
 export function useNight(resting:boolean,songAt:number|null|undefined,offset:React.MutableRefObject<number>) {
-  const [{note,music},setNight]=useState({note:'',music:''});
+  const [{note,music,loaded},setNight]=useState({note:'',music:'',loaded:false});
   useEffect(()=>{
     if(!resting)return;
     const controller=new AbortController();
     void fetch('/api/birthday/goodnight',{signal:controller.signal})
       .then(async response=>response.ok?await readJson<{note:string;music:string}>(response):null)
-      .then(night=>{if(night)setNight(night)}).catch(()=>{/* The night goes on without a note. */});
+      .catch(()=>null).then(night=>{if(!controller.signal.aborted)setNight({note:night?.note??'',music:night?.music??'',loaded:true})});
     return ()=>controller.abort();
   },[resting]);
   useEffect(()=>{
@@ -22,7 +22,7 @@ export function useNight(resting:boolean,songAt:number|null|undefined,offset:Rea
     void audioManager.playNight(music,songAt-offset.current,controller.signal).catch(()=>{/* The lullaby keeps playing. */});
     return ()=>{controller.abort();audioManager.stopNight()};
   },[resting,songAt,music,offset]);
-  return note;
+  return {note,music,loaded};
 }
 
 export function GoodNight({role,note,elapsed,wake}:{role:Role;note:string;elapsed:number;wake:()=>void}) {

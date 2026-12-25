@@ -1,5 +1,6 @@
 /** An original, continuously composed score. No recordings or external audio assets. */
-export type MusicMood = 'intro' | 'waiting' | 'together' | 'memory' | 'cake' | 'countdown' | 'celebration' | 'feeding' | 'hug' | 'holding' | 'sitting' | 'letter' | 'surprise' | 'ending' | 'lullaby';
+import { NIGHT_SONG } from '../shared/rest';
+export type MusicMood = 'intro' | 'waiting' | 'together' | 'memory' | 'cake' | 'countdown' | 'celebration' | 'feeding' | 'hug' | 'holding' | 'sitting' | 'letter' | 'surprise' | 'ending' | 'lullaby' | 'earphones';
 type Layer = 'piano' | 'strings' | 'acoustic' | 'bells' | 'pad';
 type Mix = Record<Layer, number> & { ambience: number };
 export interface AudioSettings { volume: number; muted: boolean; paused: boolean }
@@ -19,6 +20,8 @@ const MIXES: Record<MusicMood, Mix> = {
   letter:      { piano: .43, strings: 0,   acoustic: 0,   bells: 0,   pad: 0,   ambience: .06 },
   surprise:    { piano: .71, strings: .58, acoustic: .28, bells: .25, pad: .40, ambience: .28 },
   lullaby:     { piano: .30, strings: 0,   acoustic: 0,   bells: .55, pad: .12, ambience: .80 },
+  // The shared song plays through YouTube; only the night air stays.
+  earphones:   { piano: 0,   strings: 0,   acoustic: 0,   bells: 0,   pad: 0,   ambience: .30 },
   ending:      { piano: .37, strings: .12, acoustic: .08, bells: 0,   pad: .15, ambience: .35 },
 };
 const LAYERS: Layer[] = ['piano', 'strings', 'acoustic', 'bells', 'pad'];
@@ -119,7 +122,7 @@ class AnniversaryAudio {
     if (night.source && Math.abs(night.origin + elapsed - ctx.currentTime) < .4) return;
     night.source?.stop();
     const gain = night.gain = ctx.createGain(), source = night.source = ctx.createBufferSource();
-    gain.gain.setValueAtTime(0, ctx.currentTime); gain.gain.linearRampToValueAtTime(1, ctx.currentTime + 1.2);
+    gain.gain.setValueAtTime(0, ctx.currentTime); gain.gain.linearRampToValueAtTime(1, ctx.currentTime + NIGHT_SONG.fadeSeconds);
     source.buffer = night.track; source.loop = true;
     source.connect(gain).connect(this.music!);
     source.onended = () => { source.disconnect(); gain.disconnect(); };
@@ -413,6 +416,7 @@ class AnniversaryAudio {
   }
 
   private compose(at: number): void {
+    if (this.mood === 'earphones') return;
     if (this.mood === 'lullaby') { this.cradle(at); return; }
     const beatInBar = this.beat % 8;
     const mix = MIXES[this.mood];

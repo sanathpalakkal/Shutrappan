@@ -159,7 +159,7 @@ export async function createAnniversaryServer(config: ServerConfig, http = creat
     await fetchMissing(config.cloud, config.dataDir, 'goodnight.json');
     try {
       const night = await goodnightNote(config.dataDir);
-      // Without the song itself, the garden plays its own lullaby.
+      // Without the song itself, the garden plays the YouTube one.
       if (night.music) await fetchMissing(config.cloud, config.dataDir, 'photos/' + night.music);
       if (!existsSync(resolve(config.dataDir, 'photos', night.music))) night.music = '';
       response.json(night);

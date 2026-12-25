@@ -9,7 +9,9 @@ export const restExit = (role: Role): Vec3 => [REST[0] + side(role) * 1.6, 0, RE
 
 // Seconds after someone says good night. The server's start time drives both screens.
 export const NIGHT = { lanterns: .8, tilt: [2, 6.5] as const, star: 7, note: 9, noteEnds: 26, dark: 60, end: 64 };
-// The song starts once they have settled and shared the earphones.
+// "Theeraa Theeraa" by Parvatish Pradeep, played by YouTube from the official video.
+export const NIGHT_SONG = { youtube: 'wPu0FqPdmQM', title: 'Theeraa Theeraa', fadeSeconds: 10 };
+// The song starts once both have settled and share the earphones.
 export const SONG_DELAY = 2600;
 export const LANTERNS = 7;
 

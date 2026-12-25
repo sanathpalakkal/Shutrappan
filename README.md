@@ -29,7 +29,7 @@ The personal starter files `server/templates/birthday.json`, `server/templates/b
 - To replay the birthday, either player can choose **Settings → Reset birthday → Reset for both**. Both characters return to the entrance. The cake, balloons, gift boxes, gifts, reasons and finale start over. Offline devices catch up when they rejoin. Chat, photos, settings and anniversary progress stay intact.
 - Walk around the table and through the arch to the lake. Each player sits, then either starts the 42-second fireworks show. It can be replayed from the bench.
 - Lunch waits on the table to the left of the cake, across from the letter. Walk up and press E to sit down to mandi rice and chicken curry, alone or together. The plate empties over eight bites (`shared/lunch.ts`); then have some more or stand up.
-- End the day lying in the flowers under the paper lanterns, to the left of the bench. Press E to lie down, alone or together, then select **Say good night**. You share one pair of earphones, and your song plays in step on both devices. The lanterns go out, a shooting star passes and tonight's note appears. **Wake up in the garden** works at any time.
+- End the day lying in the flowers under the paper lanterns, to the left of the bench. Press E to lie down, alone or together, then select **Say good night**. You share one pair of earphones, and once both of you have an earbud, "Theeraa Theeraa" fades in slowly, in step on both devices. It plays in a small YouTube player (`NIGHT_SONG` in `shared/rest.ts`), so it needs internet access; if the browser blocks it, tap the video. A lullaby plays until then. The lanterns go out, a shooting star passes and tonight's note appears. **Wake up in the garden** works at any time.
 - Use the speech bubble for shared chat. Voice is opt-in on both devices. It needs localhost or HTTPS, permission and a browser that supports WebRTC.
 
 ## Add your own memories
@@ -40,7 +40,7 @@ Edit these UTF-8 files in the private data directory (`.data` locally). Reopen t
 | --- | --- |
 | `birthday.json` | Exactly 23 reasons, chronological gallery, six eggs (the retired hidden notes, no longer shown but still required), gifts, music. Replace bracketed placeholders, especially the food and inside joke, and review sample messages. |
 | `birthday-letter.json` | Edit salutation, paragraphs and signature. Set ready to true to remove the sample label. Only Shutrappan's authenticated session can read this file. |
-| `goodnight.json` | A `notes` list of short good night messages. One is shown per night, in order, then the list repeats. The note changes at 00:00 UTC (5:30 am in India). Set `music` to a song file name in `photos/`; without the song a lullaby plays. Without this file the garden shows a few plain notes. |
+| `goodnight.json` | A `notes` list of short good night messages. One is shown per night, in order, then the list repeats. The note changes at 00:00 UTC (5:30 am in India). To replace the YouTube song, set `music` to a song file name in `photos/`. Without this file the garden shows a few plain notes. |
 | `photos/` | Place personal images, voice, video and music here. Set gallery photo fields to filenames like `childhood.jpg`. Set music to a short browser-decodable song filename, or leave empty for the built-in music box. Use filenames only. |
 | `letter.json` | Original anniversary letter. The original public anniversary captions remain in `src/content.ts`. |
 

@@ -595,15 +595,14 @@ test('the grass takes one or both, says good night together and wakes each playe
     assert.equal((await action(a, { type: 'request', kind: 'hug' })).ok, true);
     assert.equal((await action(b, { type: 'rest' })).ok, true, 'one player can lie down alone');
     assert.equal(world.state.invitation, null);
-    const alone = world.state.songAt!;
-    assert.ok(alone > Date.now());
+    assert.equal(world.state.songAt, null, 'the song waits for the second earbud');
     assert.equal((await send(b, 'move', { position: [-5.6, 0, -8.8], rotation: 0, animation: 'walk' })).ok, false);
     for (const value of [{ type: 'rest' }, { type: 'wave' }, { type: 'sit' }] as Action[]) assert.equal((await action(b, value)).ok, false);
     assert.equal((await action(a, { type: 'request', kind: 'hold' })).ok, false);
     assert.equal((await action(a, { type: 'goodnight' })).ok, false);
     assert.equal((await action(a, { type: 'rest' })).ok, true);
     assert.notDeepEqual(world.state.players.Sanath.position, world.state.players.Shutrappan.position);
-    assert.ok(world.state.songAt! > alone, 'the song starts again once both share the earphones');
+    assert.ok(world.state.songAt! > Date.now(), 'both have an earbud');
     const seen = next<WorldState>(a, 'world', s => !!s.goodnight?.Sanath);
     assert.equal((await action(b, { type: 'goodnight' })).ok, true);
     const { goodnight } = await seen;
@@ -611,6 +610,7 @@ test('the grass takes one or both, says good night together and wakes each playe
     assert.equal((await action(a, { type: 'goodnight' })).ok, false, 'already asleep');
     assert.equal((await action(a, { type: 'stand' })).ok, true);
     assert.equal(world.state.goodnight!.Sanath, undefined);
+    assert.equal(world.state.songAt, null);
     assert.equal(world.state.goodnight!.Shutrappan, goodnight!.Shutrappan, 'the other one sleeps on');
     await f.restart();
     world = f.server.birthdayWorld;
