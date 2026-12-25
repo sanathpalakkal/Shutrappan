@@ -5,6 +5,8 @@ import type { Animation, Ceremony, Role } from '../../shared/types';
 
 import { FEED, armSolver, biteOnStand, cakeMotion, step } from './CakeMotion';
 import { CakeBite } from './BirthdayCake';
+import { lunchMotion, BITE } from './LunchMotion';
+import { Morsel, platePoint } from './Lunch';
 import { SoftShadow } from './SceneFinish';
 import { BareArm, DressPanels, Hand, TailoredLimb } from './OccasionWear';
 import { dressColor, PhotoOutfit, shirtColor, useShirtFabric } from './PhotoOutfit';
@@ -22,7 +24,7 @@ function Limb({ length, radius, color }: { length: number; radius: number; color
 const UP=new THREE.Vector3(0,1,0);
 const GRIP_AXIS=new THREE.Vector3(0,-.45,1).normalize();
 const GRIP_BASIS=new THREE.Matrix4().makeBasis(new THREE.Vector3(1,0,0),GRIP_AXIS,new THREE.Vector3(1,0,0).cross(GRIP_AXIS)).transpose();
-export function Avatar({ role, animation, moving, time, wishing, posing=false, birthday=false, reducedMotion=false, label = true, holdSide = 'right', feeding = true, piece: bite = 0 }: { role: Role; animation: Animation; wishing?:Ceremony['phase']; moving: boolean; time: React.MutableRefObject<number>; posing?:boolean; birthday?:boolean; reducedMotion?:boolean; label?: boolean; holdSide?: 'left'|'right'; feeding?: boolean; piece?: number }) {
+export function Avatar({ role, animation, moving, time, wishing, posing=false, birthday=false, reducedMotion=false, label = true, holdSide = 'right', feeding = true, piece: bite = 0, mealAt, serverTime }: { role: Role; animation: Animation; wishing?:Ceremony['phase']; moving: boolean; time: React.MutableRefObject<number>; posing?:boolean; birthday?:boolean; reducedMotion?:boolean; label?: boolean; holdSide?: 'left'|'right'; feeding?: boolean; piece?: number; mealAt?: number; serverTime?: React.MutableRefObject<number> }) {
   const isWoman = role === 'Shutrappan';
   const textile=useShirtFabric(birthday,isWoman);
   const skin = birthday ? isWoman?'#bd7f62':'#ac6d4e' : '#bd886e';
@@ -34,7 +36,7 @@ export function Avatar({ role, animation, moving, time, wishing, posing=false, b
   const exhale=useRef(0);
   const solve=useMemo(armSolver,[]);
   const target=useMemo(()=>new THREE.Vector3(),[]),rest=useMemo(()=>new THREE.Vector3(),[]);
-  const upper=useRef<THREE.Group>(null), piece=useRef<THREE.Group>(null);
+  const upper=useRef<THREE.Group>(null), piece=useRef<THREE.Group>(null), morsel=useRef<THREE.Group>(null);
   const mouth=useRef<THREE.Group>(null), mouthOpen=useRef(0);
   const lHand=useRef<THREE.Group>(null), rHand=useRef<THREE.Group>(null);
   const pair=useMemo(()=>({mine:new THREE.Vector3(),theirs:new THREE.Vector3(),point:new THREE.Vector3(),dir:new THREE.Vector3(),origin:new THREE.Vector3()}),[]);
@@ -71,15 +73,16 @@ export function Avatar({ role, animation, moving, time, wishing, posing=false, b
     const dance = animation === 'dance';
     const beat = reducedMotion?0:Math.max(0,time.current)*Math.PI*1.25;
     const stride = birthday&&walking ? Math.sin(t*9.5)*.52 : dance ? Math.sin(beat)*.18 : walking ? Math.sin(t * 8) * .42 : Math.sin(t * 1.25) * .018;
-    const sit = animation === 'sit', hug = animation === 'hug', cut = animation === 'cut', feed = animation === 'feed', wave = animation === 'wave', hold = animation === 'hold';
+    const sit = animation === 'sit', hug = animation === 'hug', cut = animation === 'cut', feed = animation === 'feed', wave = animation === 'wave', hold = animation === 'hold', eat = birthday && animation === 'eat', seated = sit || eat;
+    const meal=lunchMotion(eat?mealAt:null,serverTime?.current??0);
     const ease = 1 - Math.exp(-delta * 11);
-    body.current.position.y = THREE.MathUtils.lerp(body.current.position.y, sit ? (birthday?-.171:-.22) : birthday&&walking ? -.026+.034*Math.cos(t*9.5)**2 : dance ? .029*Math.sin(beat*2) : walking ? Math.abs(Math.sin(t * 8)) * .025 : Math.sin(t * 1.7) * .008, ease);
+    body.current.position.y = THREE.MathUtils.lerp(body.current.position.y, seated ? (birthday?-.171:-.22) : birthday&&walking ? -.026+.034*Math.cos(t*9.5)**2 : dance ? .029*Math.sin(beat*2) : walking ? Math.abs(Math.sin(t * 8)) * .025 : Math.sin(t * 1.7) * .008, ease);
     const set = (ref: React.RefObject<THREE.Group | null>, x: number, z: number) => {
       if (ref.current) { ref.current.rotation.x = THREE.MathUtils.lerp(ref.current.rotation.x, x, ease); ref.current.rotation.z = THREE.MathUtils.lerp(ref.current.rotation.z, z, ease); }
     };
-    set(lLeg, sit ? -1.05 : stride, 0); set(rLeg, sit ? -1.05 : -stride, 0);
-    set(lShin, sit ? 1.05 : walking ? Math.max(0, -stride) * .8 : .03, 0); set(rShin, sit ? 1.05 : walking ? Math.max(0, stride) * .8 : .03, 0);
-    if(birthday && sit) {
+    set(lLeg, seated ? -1.05 : stride, 0); set(rLeg, seated ? -1.05 : -stride, 0);
+    set(lShin, seated ? 1.05 : walking ? Math.max(0, -stride) * .8 : .03, 0); set(rShin, seated ? 1.05 : walking ? Math.max(0, stride) * .8 : .03, 0);
+    if(birthday && seated) {
       set(lLeg,-1.38,0);set(rLeg,-1.38,0);
       set(lShin,1.53,0);set(rShin,1.53,0);
     }
@@ -96,7 +99,7 @@ export function Avatar({ role, animation, moving, time, wishing, posing=false, b
     body.current.rotation.z = THREE.MathUtils.lerp(body.current.rotation.z, dance ? .06*Math.sin(beat)*(isWoman?-1:1) : cut ? (isWoman ? -1:1)*(birthday?.028:.12) : 0,ease);
     if(birthday&&upper.current&&head.current){
       const age=time.current;
-      if(!cut&&!feed&&!dance&&!wave&&!sit&&!hold&&!hug) {
+      if(!cut&&!feed&&!dance&&!wave&&!seated&&!hold&&!hug) {
         set(lArm,-.12-.74*stride,-.14);
         set(rArm,-.12+.74*stride,.14);
         set(lFore,-.22,0);
@@ -108,8 +111,12 @@ export function Avatar({ role, animation, moving, time, wishing, posing=false, b
       upper.current.rotation.y=THREE.MathUtils.lerp(upper.current.rotation.y,.3*picking,ease);
       const chew=reducedMotion?0:.22*Math.sin(Math.max(0,age-3.02)*8.4)**2*(step(age,2.95,3.1)-step(age,4.1,4.6));
       mouthOpen.current=feed&&!feeding?step(age,1.32,1.95)*(1-step(age,2.5,2.95))+chew:0;
+      if(eat&&meal.eating){
+        const chewing=reducedMotion?0:.2*Math.sin((meal.t-2.7)*8.4)**2*(step(meal.t,2.7,2.85)-step(meal.t,3.9,4.3));
+        mouthOpen.current=step(meal.t,1.85,2.25)*(1-step(meal.t,2.45,2.72))+chewing;
+      }
       const grip=cut?(isWoman?step(age,.44,1.26)-step(age,8.82,9.42):step(age,-1.22,-.72)-step(age,10.77,11)):0;
-      const lean=wishing?.074+.29*blow:hug?.075:dance?.035:cut?.17*grip:feed?(feeding?.11*offer+.14*picking:.21*offer):walking?.068:0;
+      const lean=wishing?.074+.29*blow:hug?.075:dance?.035:cut?.17*grip:feed?(feeding?.11*offer+.14*picking:.21*offer):eat?.07+.10*meal.reach:walking?.068:0;
       upper.current.rotation.x=THREE.MathUtils.lerp(upper.current.rotation.x,lean,ease);
       head.current.rotation.y=THREE.MathUtils.lerp(head.current.rotation.y,cut?(isWoman?.27:-.27)*(1+step(age,9.4,10.8)):hug?.62:.45*picking,ease);
       for(const h of [lHand.current,rHand.current])h?.rotation.set(0,0,0);
@@ -158,7 +165,7 @@ export function Avatar({ role, animation, moving, time, wishing, posing=false, b
           }
         }
       }
-      if(isWoman&&!cut&&!sit&&!dance&&!hug){
+      if(isWoman&&!cut&&!seated&&!dance&&!hug){
         // Her bare arms hang outside the flared skirt: hold each hanging arm a
         // little away from the body and turn the forearm out at the elbow.
         for(const side of [-1,1]){
@@ -211,6 +218,35 @@ export function Avatar({ role, animation, moving, time, wishing, posing=false, b
         piece.current.visible=age>=FEED.pick&&age<FEED.release[1];
         piece.current.scale.setScalar(Math.max(.001,1-step(age,...FEED.release)));
         gripR.current=.45*(step(age,.5,FEED.pick)-step(age,2.2,2.6));
+      }
+      if(eat&&morsel.current){
+        // Mandi is eaten by hand, with the right one: local -X, as they face +Z.
+        const own=body.current,{home,desired,aim,got,from,to}=feedPoints;
+        own.updateWorldMatrix(true,true);
+        // The other forearm rests on the edge of the table.
+        const other=rArm.current!;
+        solve(other,rFore.current!,other.parent!.worldToLocal(own.localToWorld(target.set(.215,1.085,.30))),1,.6,.5);
+        const a=lArm.current!,f=lFore.current!;
+        own.localToWorld(home.set(-.215,1.075,.37));
+        platePoint(role,from);
+        if(!reducedMotion){
+          // Small circles while the fingers mix rice and curry together.
+          const mix=step(meal.t,.6,.85)-step(meal.t,1.1,BITE.pick);
+          from.x+=.022*mix*Math.sin(meal.t*11);from.z+=.022*mix*Math.cos(meal.t*11);
+        }
+        mouth.current!.getWorldPosition(to);
+        desired.copy(home).lerp(from,meal.reach).lerp(to,meal.lift);
+        desired.y+=.05*Math.sin(Math.PI*meal.reach)*(1-meal.lift);
+        aim.copy(desired);
+        for(let i=0;i<4;i++){
+          solve(a,f,a.parent!.worldToLocal(target.copy(aim)),-1,.75,.2);
+          a.updateMatrixWorld(true);
+          morsel.current.getWorldPosition(got);
+          aim.add(desired).sub(got);
+        }
+        morsel.current.visible=meal.holding;
+        morsel.current.scale.setScalar(Math.max(.001,1-step(meal.t,...BITE.release)));
+        gripL.current=meal.eating?.45*(step(meal.t,.7,BITE.pick)-step(meal.t,2.4,2.75)):0;
       }
       const rig=rigs.get(partner);
       const near=!!rig&&body.current.getWorldPosition(pair.mine).distanceTo(rig.body.getWorldPosition(pair.theirs))<1.4;
@@ -267,7 +303,7 @@ export function Avatar({ role, animation, moving, time, wishing, posing=false, b
         }
       }
     }
-    if (head.current) { head.current.rotation.x = THREE.MathUtils.lerp(head.current.rotation.x, wishing?.17-.08*blow:cut ? (birthday?.29*(1-step(time.current,8.4,10.3)):.17) : feed ? -.07 : .015 * Math.sin(t), ease); head.current.rotation.z = THREE.MathUtils.lerp(head.current.rotation.z, dance ? .07*Math.sin(beat*.5)*(isWoman?-1:1) : hug ? .1 : posing && !reducedMotion && !cut && !feed ? (isWoman?.105:-.065) : 0, ease); }
+    if (head.current) { head.current.rotation.x = THREE.MathUtils.lerp(head.current.rotation.x, wishing?.17-.08*blow:cut ? (birthday?.29*(1-step(time.current,8.4,10.3)):.17) : feed ? -.07 : eat ? .05+.2*meal.reach*(1-meal.lift) : .015 * Math.sin(t), ease); head.current.rotation.z = THREE.MathUtils.lerp(head.current.rotation.z, dance ? .07*Math.sin(beat*.5)*(isWoman?-1:1) : hug ? .1 : posing && !reducedMotion && !cut && !feed ? (isWoman?.105:-.065) : 0, ease); }
   },-.5); // Pose the limbs before the dress samples their rotations.
   const topColor = isWoman ? birthday ? dressColor:'#b78487' : birthday ? shirtColor : '#e9e0ca';
   return <group>
@@ -307,6 +343,7 @@ export function Avatar({ role, animation, moving, time, wishing, posing=false, b
           {birthday?isWoman?<BareArm part="forearm" skin={skin}/>:<TailoredLimb part="forearm" map={textile} woman={false} color={topColor}/>:<Limb length={.26} radius={.042} color={isWoman?skin:topColor}/>} {!birthday && !isWoman && <Part position={[0,-.235,0]} scale={[.045,.027,.043]} color="#f4e9d5"/>}{birthday&&!isWoman&&<mesh position={[0,-.272,0]}><cylinderGeometry args={[.047,.041,.046,20]}/><meshStandardMaterial color={topColor} roughness={.78}/></mesh>}{birthday?<group ref={side<0?lHand:rHand} position={[0,-.331,0]}>
             <Hand side={side} skin={skin} grip={side<0?gripL:gripR}/>
             {side>0&&animation==='feed'&&feeding&&<group ref={piece} position={[-.024,-.079,.012]} visible={false}><CakeBite index={bite}/></group>}
+            {side<0&&animation==='eat'&&<group ref={morsel} position={[.024,-.079,.012]} visible={false}><Morsel/></group>}
           </group>:<><Part position={[0,-.295,.014]} scale={[.035,.059,.025]} color={skin}/><Part position={[-side*.028,-.277,.025]} scale={[.017,.033,.015]} color={skin}/></>}
           {!birthday&&side>0&&animation==='feed'&&feeding&&<mesh position={[0,-.35,.02]}><boxGeometry args={[.075,.065,.065]}/><meshStandardMaterial color="#edddbf" roughness={.65}/></mesh>}</group>
       </group>)}

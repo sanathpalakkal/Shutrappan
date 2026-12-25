@@ -101,7 +101,7 @@ function Marquee() {
   </group>;
 }
 
-function Sign({title, at}:{title:string;at:Vec3}){
+export function Sign({title, at}:{title:string;at:Vec3}){
   const map=useMemo(()=>artTexture(512,128,ctx=>{
     ctx.textAlign='center';ctx.textBaseline='middle';
     ctx.beginPath();ctx.roundRect(12,20,488,88,44);

@@ -1,6 +1,7 @@
 import { CAKE, BENCH, MEMORY_POINTS, ROLES, SPAWNS, distance, partnerOf } from '../shared/types.js';
 import type { Action, ActionResult, GardenMode, Role, Vec3, WorldState } from '../shared/types.js';
 import { BALLOON_COUNT, TREATS } from '../shared/treats.js';
+import { LUNCH, lunchExit, lunchFacing, lunchFinished, lunchSeat } from '../shared/lunch.js';
 import type { WorldStore } from './store.js';
 
 const okay: ActionResult = { ok: true };
@@ -13,7 +14,7 @@ function freshWorld(now: number): WorldState {
       Shutrappan: { role: 'Shutrappan', position: [...SPAWNS.Shutrappan], rotation: Math.PI, animation: 'idle', online: false, memories: [] },
     },
     ceremony: { phase: 'waiting', ready: [], startAt: null, litAt: null },
-    interaction: null, invitation: null, fed: [], surpriseAt: null, photoAt: null, popped: [], unwrapped: [], createdAt: now, serverNow: now,
+    interaction: null, invitation: null, fed: [], surpriseAt: null, photoAt: null, popped: [], unwrapped: [], lunch: {}, createdAt: now, serverNow: now,
   };
 }
 
@@ -93,6 +94,7 @@ export class GardenWorld {
     a.rotation = Math.PI / 2;
     b.rotation = -Math.PI / 2;
   }
+  private someoneEating(): boolean { return ROLES.some(role => this.state.players[role].animation === 'eat'); }
   private endInteraction(): void {
     this.state.interaction = null;
     for (const role of ROLES) this.state.players[role].animation = 'idle';
@@ -107,7 +109,7 @@ export class GardenWorld {
     const player = this.state.players[role];
     if (!player.online) return no('Reconnect before moving.');
     const interaction = this.state.interaction;
-    if (this.cinematic() || player.animation === 'sit' || (interaction && (interaction.kind !== 'hold' || interaction.from !== role))) return no('Enjoy this moment together.');
+    if (this.cinematic() || player.animation === 'sit' || player.animation === 'eat' || (interaction && (interaction.kind !== 'hold' || interaction.from !== role))) return no('Enjoy this moment together.');
     const now = Date.now();
     const tracker = this.movement.get(role) ?? { at: now, credit: 0.8 };
     const speed = interaction?.kind === 'hold' ? 2.4 : 5.5;
@@ -168,6 +170,12 @@ export class GardenWorld {
     if (action.type === 'stand') {
       if (this.busy()) return no('Enjoy this moment together.');
       if (player.animation === 'sit') player.animation = 'idle';
+      if (player.animation === 'eat') {
+        player.animation = 'idle';
+        player.position = lunchExit(role);
+        delete this.state.lunch?.[role];
+        this.movement.set(role, { at: now, credit: 0.8 });
+      }
       this.save(); return okay;
     }
     if (action.type === 'memory') {
@@ -193,7 +201,24 @@ export class GardenWorld {
     }
     if (this.state.interaction?.kind === 'hold') return no('Let go of each other’s hands first.');
     if (this.busy()) return no('Enjoy this moment together.');
+    if (this.someoneEating() && ['request', 'feed'].includes(action.type)) return no('Finish your lunch first, then stand up.');
+    if (player.animation === 'eat' && ['wave', 'sit'].includes(action.type)) return no('Stand up from lunch first.');
     switch (action.type) {
+      case 'eat': {
+        if (this.mode !== 'birthday') return no('Unknown interaction.');
+        if (distance(player.position, LUNCH) > 3) return no('Come closer to the lunch table.');
+        const lunch = this.state.lunch ??= {};
+        const started = lunch[role];
+        // Asking again only serves another plate once this one is empty.
+        if (player.animation === 'eat' && started && !lunchFinished(started, now)) return no('There is still food on your plate.');
+        this.state.invitation = null;
+        this.waves.delete(role);
+        player.animation = 'eat';
+        player.position = lunchSeat(role);
+        player.rotation = lunchFacing(role);
+        lunch[role] = now + 900;
+        break;
+      }
       case 'light':
         if (this.mode !== 'birthday' || this.state.ceremony.phase !== 'waiting') return no('The candles have already been lit.');
         if (!this.bothAtCake()) return no('Both of you need to be beside the cake.');

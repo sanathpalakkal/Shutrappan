@@ -28,6 +28,7 @@ The personal starter files `server/templates/birthday.json` and `server/template
 - Approach the cake together. Either player can light the 23 candles. Music plays unless muted or paused. Shutrappan makes a wish and blows out the candles, then both select **Cut together**. Share a slice in each direction. The ceremony is persistent.
 - To replay the birthday, either player can choose **Settings → Reset birthday → Reset for both**. Both characters return to the entrance. The cake, balloons, gift boxes, gifts, reasons and finale start over. Offline devices catch up when they rejoin. Chat, photos, settings and anniversary progress stay intact.
 - Walk around the table and through the arch to the lake. Each player sits, then either starts the 42-second fireworks show. It can be replayed from the bench.
+- Lunch waits on the table to the left of the cake, across from the letter. Walk up and press E to sit down to mandi rice and chicken curry, alone or together. The plate empties over eight bites (`shared/lunch.ts`); then have some more or stand up.
 - Use the speech bubble for shared chat. Voice is opt-in on both devices. It needs localhost or HTTPS, permission and a browser that supports WebRTC.
 
 ## Add your own memories

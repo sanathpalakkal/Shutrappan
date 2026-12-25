@@ -542,6 +542,47 @@ test('remote and proxied clients need the selected character code, including on 
   } finally { await f.cleanup(); }
 });
 
+test('lunch seats both players, serves seconds only after an empty plate and blocks other moments', async () => {
+  const f = await fixture();
+  try {
+    const { sanath: a, shutrappan: b, reconnectB } = await birthdayPair(f);
+    let world = f.server.birthdayWorld;
+    assert.equal((await action(b, { type: 'eat' })).ok, false, 'too far away');
+    for (const role of ['Sanath', 'Shutrappan'] as const) world.state.players[role].position = [-6.4, 0, 1.5];
+    assert.equal((await action(a, { type: 'request', kind: 'hug' })).ok, true);
+    const seen = next<WorldState>(a, 'world', s => s.players.Shutrappan.animation === 'eat');
+    assert.equal((await action(b, { type: 'eat' })).ok, true, 'she can eat on her own');
+    const shared = await seen;
+    assert.ok(shared.lunch?.Shutrappan);
+    assert.equal(shared.invitation, null);
+    assert.equal((await action(b, { type: 'eat' })).ok, false, 'plate is not empty yet');
+    assert.equal((await send(b, 'move', { position: [-6.4, 0, 1.5], rotation: 0, animation: 'walk' })).ok, false);
+    for (const value of [{ type: 'wave' }, { type: 'sit' }, { type: 'request', kind: 'hug' }] as Action[]) assert.equal((await action(b, value)).ok, false);
+    assert.equal((await action(a, { type: 'request', kind: 'hold' })).ok, false);
+    assert.equal((await action(a, { type: 'eat' })).ok, true);
+    assert.notDeepEqual(world.state.players.Sanath.position, world.state.players.Shutrappan.position);
+    world.state.lunch!.Shutrappan = Date.now() - 60000;
+    assert.equal((await action(b, { type: 'eat' })).ok, true, 'seconds');
+    assert.ok(world.state.lunch!.Shutrappan! > Date.now());
+    const started = world.state.lunch!.Shutrappan;
+    await f.restart();
+    world = f.server.birthdayWorld;
+    assert.equal(world.state.lunch!.Shutrappan, started);
+    const again = await reconnectB();
+    assert.equal((await action(again, { type: 'stand' })).ok, true);
+    assert.equal(world.state.players.Shutrappan.animation, 'idle');
+    assert.equal(world.state.lunch!.Shutrappan, undefined);
+    const [x, , z] = world.state.players.Shutrappan.position;
+    assert.equal((await send(again, 'move', { position: [x, 0, z + .3], rotation: 0, animation: 'walk' })).ok, true);
+    // A garden saved before lunch existed still works.
+    delete world.state.lunch;
+    assert.equal((await action(again, { type: 'eat' })).ok, true);
+    assert.equal((await action(again, { type: 'reset', createdAt: world.state.createdAt })).ok, true);
+    assert.deepEqual(world.state.lunch, {});
+    assert.equal(f.server.world.state.lunch?.Shutrappan, undefined);
+  } finally { await f.cleanup(); }
+});
+
 test('balloons and gift boxes open once for both players, refill, persist and reset', async () => {
   const f = await fixture();
   try {

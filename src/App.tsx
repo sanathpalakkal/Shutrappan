@@ -167,7 +167,7 @@ export default function App() {
     let mood: MusicMood = !entered ? 'intro' : partnerOnline ? 'together' : 'waiting';
     if (zone === 'cake' && partnerOnline) mood = 'cake';
     if (zone === 'memory' || panel === 'memory') mood = 'memory';
-    if (mine?.animation === 'sit') mood = 'sitting';
+    if (mine?.animation === 'sit' || mine?.animation === 'eat') mood = 'sitting';
     if (world?.interaction?.kind === 'hold') mood = 'holding';
     if (world?.interaction?.kind === 'hug') mood = 'hug';
     if (world?.interaction?.kind === 'feed') mood = 'feeding';
@@ -193,10 +193,11 @@ export default function App() {
   const inspectMemory = async (index: number) => { const result = await room.action({ type: 'memory', index }); if (result.ok) { setOpenMemory(index); setPanel('memory'); } };
   const interact = () => {
     if (panel || busy || connection !== 'online') return;
-    if (birthday && zone==='cake' && role && world) {
+    if (birthday && zone==='cake' && mine?.animation!=='eat' && role && world) {
       const next=cakeAction(role,world);
       if (next && (next.type!=='blow'|| Date.now()+room.offset.current >= (world.ceremony.litAt??0)+1500)) void room.action(next);
     }
+    else if (birthday && (zone==='lunch' || mine?.animation==='eat')) void room.action({ type: mine?.animation==='eat' ? 'stand' : 'eat' });
     else if (birthday && (zone==='gifts'||zone==='gallery'||zone==='reasons')) setPanel(zone);
     else if (zone === 'cake' && !cakeComplete) void room.action({ type: 'ready' });
     else if (zone === 'memory') void inspectMemory(nearMemory);

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
-import { CakeSlice, Camera, ChevronRight, Download, Flame, Gift, Heart, Images, Mail, Moon, PartyPopper, Scissors, Sparkles, Wind } from 'lucide-react';
+import { CakeSlice, Camera, ChevronRight, Download, Flame, Gift, Heart, Images, Mail, Moon, PartyPopper, Scissors, Sparkles, Utensils, Wind } from 'lucide-react';
 import { CAKE, distance, partnerOf, type Action, type Role, type WorldState } from '../../shared/types';
+import { lunchFinished } from '../../shared/lunch';
 import { BALLOON_COUNT, TREATS } from '../../shared/treats';
 import { readJson } from '../api';
 import { Dialog } from '../components';
@@ -8,7 +9,7 @@ import type { NearProp } from '../world/PhysicsWorld';
 import type { Keepsake } from './Keepsakes';
 import { audioManager } from '../audio';
 
-export type Zone = 'cake'|'bench'|'memory'|'letter'|'gifts'|'reasons'|'gallery'|null;
+export type Zone = 'cake'|'bench'|'lunch'|'memory'|'letter'|'gifts'|'reasons'|'gallery'|null;
 export type BirthdayPanel = Keepsake|'explore'|'together'|'snapshot';
 
 export function useBirthdaySong(active:boolean, litAt:number|null|undefined, offset:React.MutableRefObject<number>, notice:(v:string)=>void) {
@@ -45,7 +46,7 @@ const places = [
 export function Explore({role, world, act, open, close}:{role:Role;world:WorldState;act:(a:Action)=>void;open:(s:Keepsake)=>void;close:()=>void}) {
   const found=world.unwrapped??[],popped=world.popped?.length??0;
   return <Dialog title="Your little world" onClose={close} className="destinations">
-    <p className="panel-intro">Walk to each spot or open it here. Meet by the cake for a wish, then sit together by the lake for the fireworks.</p>
+    <p className="panel-intro">Walk to each spot or open it here. Lunch is ready on the table to the left of the cake. Meet by the cake for a wish, then sit together by the lake for the fireworks.</p>
     {places.map(([key,Icon,title,hint])=>
       <button key={key} disabled={key==='letter' && role!=='Shutrappan'} onClick={()=>open(key)}>
         <Icon size={22}/><span>{title}<small>{key==='letter' && role!=='Shutrappan'?'Sealed for Shutrappan':hint}</small></span><ChevronRight size={16}/>
@@ -88,12 +89,12 @@ interface Shared { role: Role; world: WorldState; act:(a:Action)=>void }
 export function Together({role,world,act,close}:Shared & {close:()=>void}) {
   const partner=partnerOf(role);
   const bothClose=distance(world.players[role].position,world.players[partner].position)<=3.5;
-  const seated = Object.values(world.players).some(p=>p.animation==='sit');
+  const seated = Object.values(world.players).some(p=>p.animation==='sit'||p.animation==='eat');
   const send=(a:Action)=>{close();act(a)};
   return <Dialog title="Just the two of us" onClose={close}>
     <p className="panel-intro">{!bothClose?'Walk closer to each other to share a moment.':seated?'Stand up to dance or hold hands.':'Send a little invitation to '+partner+'.'}</p>
     <div className="pair-actions">
-      <button onClick={()=>send({type:'wave'})} disabled={world.players[role].animation==='sit'}>Wave hello</button>
+      <button onClick={()=>send({type:'wave'})} disabled={['sit','eat'].includes(world.players[role].animation)}>Wave hello</button>
       {(['hug','hold','dance'] as const).map((kind,i)=><button key={kind} disabled={!bothClose||seated} onClick={()=>send({type:'request',kind})}>{['Hug','Hold hands','Dance together'][i]}</button>)}
       {world.ceremony.phase==='complete'&&!world.fed.includes(role)&&<button disabled={!bothClose||seated} onClick={()=>send({type:'feed'})}>Share cake</button>}
     </div>
@@ -116,7 +117,10 @@ export function BirthdayActions({role,world,act,zone,interact,near,play,now,open
   const {phase,ready}=ceremony;
   const partner=partnerOf(role);
   const online=players[partner].online;
-  const seated=players[role].animation==='sit';
+  const dining=players[role].animation==='eat';
+  const seated=players[role].animation==='sit'||dining;
+  const mealAt=world.lunch?.[role];
+  const plateEmpty=dining&&(!mealAt||lunchFinished(mealAt,now));
   const complete=phase==='complete';
   const partnerByCake=online&&distance(players[partner].position,CAKE)<=3.5;
   const place=places.find(([id])=>id===zone);
@@ -124,7 +128,7 @@ export function BirthdayActions({role,world,act,zone,interact,near,play,now,open
   const waitForWish=phase==='lit' && (now < (ceremony.litAt??0)+1500 || !prompt);
   const atCake=zone==='cake'&&!complete;
   const taking=!!world.photoAt && now>=world.photoAt-1200 && now<world.photoAt+350;
-  const canShare=online&&complete&&!world.fed.includes(role)&&!seated&&players[partner].animation!=='sit'&&distance(players[role].position,players[partner].position)<=3.5;
+  const canShare=online&&complete&&!world.fed.includes(role)&&!seated&&!['sit','eat'].includes(players[partner].animation)&&distance(players[role].position,players[partner].position)<=3.5;
   return <>
     <div className="birthday-actions" aria-live="polite">
       {near&&!seated&&(!interaction||interaction.kind==='hold')&&!(atCake&&phase==='lit')&&<button className="primary" onClick={play}>
@@ -134,6 +138,12 @@ export function BirthdayActions({role,world,act,zone,interact,near,play,now,open
         <p>{interaction.kind==='dance'?'One birthday dance, just us.':interaction.kind==='hug'?'Right here. With you.':interaction.kind==='feed'?'The sweetest bite is yours.':interaction.from===role?'Lead the way, hand in hand.':partner+' is leading the way.'}</p>
         {(interaction.kind==='hold'||interaction.kind==='dance')&&<button onClick={()=>act({type:'release'})}>{interaction.kind==='hold'?'Let go gently':'End dance'}</button>}
       </> : invitation?.from===role ? <button onClick={()=>act({type:'release'})}>Waiting for {partner} · Cancel</button>
+      : dining ? <>
+        <p>{plateEmpty?'All finished. Room for a little more?':'Mandi rice and chicken curry, made with love.'}</p>
+        {plateEmpty&&<button className="primary" onClick={()=>act({type:'eat'})}><Utensils size={17}/> Have some more</button>}
+        <button onClick={interact}>Stand up <span className="keycap">E</span></button>
+      </>
+      : zone==='lunch' ? <button className="primary" onClick={interact}><Utensils size={17}/> Sit down for lunch <span className="keycap">E</span></button>
       : atCake ? <div className="wish-prompt">
         <p>{!partnerByCake?'Waiting for '+partner+' by the cake':phase==='waiting'?'A candle for every year':phase==='lit'?'Make a wish, Shutrappan…':ready.includes(role)?'Waiting for '+partner+' to cut together…':ready.includes(partner)?partner+' is ready. Your turn!':'Your wish is safe with the stars.'}</p>
         {prompt && <button className="primary" onClick={interact} disabled={!partnerByCake || waitForWish}>
