@@ -1,0 +1,16 @@
+import type { Role, Vec3 } from './types.js';
+
+// The picnic blanket lies beside the lake, to the left of the bench.
+export const REST: Vec3 = [-5.6, 0, -10.6];
+const side = (role: Role) => role === 'Sanath' ? -1 : 1;
+// Hips rest here. Feet point at the lake, heads at the pillows.
+export const restSpot = (role: Role): Vec3 => [REST[0] + side(role) * .36, 0, REST[2]];
+export const restExit = (role: Role): Vec3 => [REST[0] + side(role) * 1.6, 0, REST[2]];
+
+// Seconds after someone says good night. The server's start time drives both screens.
+export const NIGHT = { lanterns: .8, tilt: [2, 6.5] as const, star: 7, note: 9, dark: 25, end: 29 };
+export const LANTERNS = 7;
+
+// One note a night. A UTC day turns over at 5:30 in the morning in India, so
+// the note never changes in the middle of the night there.
+export const nightIndex = (now: number, count: number) => Math.floor(now / 86400000) % count;

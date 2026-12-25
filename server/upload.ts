@@ -1,7 +1,7 @@
 import { existsSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
 import { extname, join } from 'node:path';
-import { birthdayContent, birthdayLetter } from './birthday.js';
+import { birthdayContent, birthdayLetter, goodnightNotes } from './birthday.js';
 import { cloudObject, cloudRequest } from './cloud.js';
 import { loadConfig } from './config.js';
 
@@ -16,9 +16,10 @@ if (!cloud) throw new Error('Add SUPABASE_URL and SUPABASE_SECRET_KEY to .env fi
 // Validate before uploading, and send only the media the birthday refers to.
 const content = await birthdayContent(dataDir);
 await birthdayLetter(dataDir);
+await goodnightNotes(dataDir);
 const media = [...content.gallery, ...content.gifts.memories].map(frame => frame.photo).concat(content.music, content.gifts.recording);
 const files = ['birthday.json', 'birthday-letter.json', ...new Set(media.filter(Boolean).map(name => 'photos/' + name))];
-if (existsSync(join(dataDir, 'letter.json'))) files.push('letter.json');
+for (const file of ['letter.json', 'goodnight.json']) if (existsSync(join(dataDir, file))) files.push(file);
 const missing = files.filter(file => !existsSync(join(dataDir, file)));
 if (missing.length) throw new Error('These files are missing from the data directory: ' + missing.join(', '));
 

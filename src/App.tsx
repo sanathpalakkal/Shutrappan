@@ -10,6 +10,7 @@ import { useWorld } from './useWorld';
 import { ChapterMark, CoverMark, Fullscreen, Opening, Preparing } from './birthday/Opening';
 import type { NearProp } from './world/PhysicsWorld';
 import { BirthdayActions, cakeAction, Explore, Finale, Snapshot, Together, TreatReveal, useBirthdaySong, type BirthdayPanel, type Zone } from './birthday/Celebration';
+import { GoodNight, useNightNote } from './birthday/GoodNight';
 import { Keepsakes, syncKeepsakeReset, type Keepsake } from './birthday/Keepsakes';
 const birthday = !/^\/anniversary\/?$/.test(location.pathname);
 const entryRoles: Role[] = birthday ? ['Shutrappan', 'Sanath'] : ['Sanath', 'Shutrappan'];
@@ -80,6 +81,9 @@ export default function App() {
   const elapsed = world?.ceremony.startAt ? now + room.offset.current - world.ceremony.startAt : -1;
   const surpriseElapsed = world?.surpriseAt ? now + room.offset.current - world.surpriseAt : -1;
   const inFinale = surpriseElapsed >= 0 && surpriseElapsed < 42000;
+  const nightAt = role && mine?.animation === 'rest' ? world?.goodnight?.[role] : undefined;
+  const nightElapsed = nightAt ? now + room.offset.current - nightAt : -1;
+  const nightNote = useNightNote(birthday && mine?.animation === 'rest');
   const close = () => { setCode(''); setPanel(null); };
   const resetBirthday = async () => {
     if (!world || resetting) return;
@@ -168,6 +172,7 @@ export default function App() {
     if (zone === 'cake' && partnerOnline) mood = 'cake';
     if (zone === 'memory' || panel === 'memory') mood = 'memory';
     if (mine?.animation === 'sit' || mine?.animation === 'eat') mood = 'sitting';
+    if (mine?.animation === 'rest') mood = 'lullaby';
     if (world?.interaction?.kind === 'hold') mood = 'holding';
     if (world?.interaction?.kind === 'hug') mood = 'hug';
     if (world?.interaction?.kind === 'feed') mood = 'feeding';
@@ -197,6 +202,7 @@ export default function App() {
       const next=cakeAction(role,world);
       if (next && (next.type!=='blow'|| Date.now()+room.offset.current >= (world.ceremony.litAt??0)+1500)) void room.action(next);
     }
+    else if (birthday && (zone==='rest' || mine?.animation==='rest')) void room.action({ type: mine?.animation==='rest' ? 'stand' : 'rest' });
     else if (birthday && (zone==='lunch' || mine?.animation==='eat')) void room.action({ type: mine?.animation==='eat' ? 'stand' : 'eat' });
     else if (birthday && (zone==='gifts'||zone==='gallery'||zone==='reasons')) setPanel(zone);
     else if (zone === 'cake' && !cakeComplete) void room.action({ type: 'ready' });
@@ -265,7 +271,8 @@ export default function App() {
       {birthday && world && <TreatReveal world={world}/>}
       {birthday && inFinale && <Finale elapsed={surpriseElapsed}/>}
       {!birthday && inFinale && <div className="cinematic-overlay finale" key={Math.floor(surpriseElapsed / 6500)}><span className="eyebrow">A NEW CHAPTER, THE SAME US</span>{surpriseElapsed >= 19500 && surpriseElapsed < 29000 ? <><div className="ending-lines"><p>730+ days.</p><p>Thousands of conversations.</p><p>Countless memories.</p></div><h2 className="final-thought">And somehow, this still feels<br/>like the beginning.</h2></> : <><h2>{surpriseElapsed < 6500 ? 'Chapter 2 Complete.' : surpriseElapsed < 13000 ? 'Ready for Chapter 3?' : surpriseElapsed < 19500 ? 'I choose you. Again.' : surpriseElapsed < 36000 ? 'Happy 2nd Anniversary.' : 'See you in Chapter 3.'}</h2><p>{surpriseElapsed >= 29000 ? 'Sanath × Shutrappan' : 'Under the same sky. Always.'}</p></>}</div>}
-      {(!busy || birthday && !!world?.interaction) && !inFinale && <>
+      {birthday && role && nightAt && <GoodNight role={role} note={nightNote} elapsed={nightElapsed} wake={() => void room.action({ type: 'stand' })}/>}
+      {(!busy || birthday && !!world?.interaction) && !inFinale && !nightAt && <>
         {birthday && world && role ? <BirthdayActions role={role} world={world} act={room.action} zone={zone} interact={interact} near={nearProp} play={() => play()} now={now+room.offset.current} open={setPanel} photo={photo} muted={audio.muted||audio.paused||!audio.volume}/> : <>
         <div className="place-label"><span className="tiny-line"/><span>{zone === 'bench' ? 'THE LAKESIDE' : zone === 'memory' ? 'OUR STORY' : zone === 'letter' ? 'FOR YOU' : 'THE ANNIVERSARY GARDEN'}</span><small><Moon size={12}/> {world && now - world.createdAt > 240000 ? 'Beneath the stars' : 'A little after sunset'}</small></div>
         <div className="bottom-center">

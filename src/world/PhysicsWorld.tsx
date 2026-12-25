@@ -7,6 +7,7 @@ import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeom
 import { BALLOON_COUNT, TREATS } from '../../shared/treats';
 import { audioManager } from '../audio';
 import { LUNCH } from '../../shared/lunch';
+import { REST } from '../../shared/rest';
 import { ROLES, type PropPose, type Role } from '../../shared/types';
 import { BIRTHDAY_STOPS } from './BirthdayDecor';
 import { TREE_POSITIONS, seeded } from './SceneObjects';
@@ -341,6 +342,7 @@ const Fixed=memo(function Fixed(){
     <CylinderCollider args={[.46,.62]} position={[6,.46,0]}/>
     <CuboidCollider args={[1.15,.5,.65]} position={[LUNCH[0],.5,LUNCH[2]]}/>
     <CuboidCollider args={[1.35,.5,.42]} position={[0,.5,-12]}/>
+    <CuboidCollider args={[1.15,.12,1.33]} position={[REST[0],.12,REST[2]-.13]}/>
     {BIRTHDAY_STOPS.filter(s=>s.zone!=='gifts').map(({zone,at:[x,,z]})=><CylinderCollider key={zone} args={[1,.5]} position={[x,1,z]}/>)}
     {TREE_POSITIONS.map(([x,,z],i)=><CylinderCollider key={i} args={[1.5,.3]} position={[x,1.5,z]}/>)}
     {/* Garden edges keep anything kicked from leaving the lawn. */}

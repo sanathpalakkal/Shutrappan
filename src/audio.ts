@@ -1,5 +1,5 @@
 /** An original, continuously composed score. No recordings or external audio assets. */
-export type MusicMood = 'intro' | 'waiting' | 'together' | 'memory' | 'cake' | 'countdown' | 'celebration' | 'feeding' | 'hug' | 'holding' | 'sitting' | 'letter' | 'surprise' | 'ending';
+export type MusicMood = 'intro' | 'waiting' | 'together' | 'memory' | 'cake' | 'countdown' | 'celebration' | 'feeding' | 'hug' | 'holding' | 'sitting' | 'letter' | 'surprise' | 'ending' | 'lullaby';
 type Layer = 'piano' | 'strings' | 'acoustic' | 'bells' | 'pad';
 type Mix = Record<Layer, number> & { ambience: number };
 export interface AudioSettings { volume: number; muted: boolean; paused: boolean }
@@ -18,6 +18,7 @@ const MIXES: Record<MusicMood, Mix> = {
   sitting:     { piano: .37, strings: .15, acoustic: .22, bells: 0,   pad: .18, ambience: .60 },
   letter:      { piano: .43, strings: 0,   acoustic: 0,   bells: 0,   pad: 0,   ambience: .06 },
   surprise:    { piano: .71, strings: .58, acoustic: .28, bells: .25, pad: .40, ambience: .28 },
+  lullaby:     { piano: .30, strings: 0,   acoustic: 0,   bells: .55, pad: .12, ambience: .80 },
   ending:      { piano: .37, strings: .12, acoustic: .08, bells: 0,   pad: .15, ambience: .35 },
 };
 const LAYERS: Layer[] = ['piano', 'strings', 'acoustic', 'bells', 'pad'];
@@ -35,6 +36,19 @@ const birthdayTune = [
   [67,.75],[67,.25],[79,1],[76,1],[72,1],[71,1],[69,1],
   [77,.75],[77,.25],[76,1],[72,1],[74,1],[72,2],
 ];
+// Brahms' cradle song: pitch and beats, in three, starting on the third beat.
+const cradleTune: [number | null, number][] = [
+  [64,.5],[64,.5],[67,1.5],[64,.5],[64,1],[67,2],[64,.5],[67,.5],[72,1],[71,1.5],[69,.5],[69,1],[67,1],
+  [62,.5],[64,.5],[65,1],[62,1],[62,.5],[64,.5],[65,2],[62,.5],[65,.5],[71,.5],[69,.5],[67,1],[71,1],[72,2],
+  [60,.5],[60,.5],[72,2],[69,.5],[65,.5],[67,2],[64,.5],[60,.5],[65,1],[67,1],[69,1],[67,2],
+  [60,.5],[60,.5],[72,2],[69,.5],[65,.5],[67,2],[64,.5],[60,.5],[65,1],[64,1],[62,1],[60,2],[null,4],
+];
+const cradleBass = [48,48,48,43,43,43,43,48,41,48,43,48,41,48,43,48,48];
+const cradleNotes = cradleTune.reduce<{ pitch: number; at: number; beats: number }[]>((notes, [pitch, beats]) => {
+  const previous = notes.at(-1), at = previous ? previous.at + previous.beats : 0;
+  return [...notes, { pitch: pitch ?? 0, at, beats }];
+}, []);
+const cradleLength = cradleTune.reduce((sum, [, beats]) => sum + beats, 0);
 const clamp = (n: number) => Math.max(0, Math.min(1, Number.isFinite(n) ? n : 0));
 
 function readSettings(): AudioSettings {
@@ -63,6 +77,7 @@ class AnniversaryAudio {
   private resumeTimer: ReturnType<typeof setTimeout> | null = null;
   private nextBeat = 0;
   private beat = 0;
+  private cradleBeat = 0;
   private measure = 0;
   private progression = 0;
   private progressionPosition = 0;
@@ -146,6 +161,7 @@ class AnniversaryAudio {
     if (this.mood === mood) return;
     const previous = MIXES[this.mood];
     this.mood = mood;
+    this.cradleBeat = 0;
     this.updateMix(3);
     // A newly introduced sustained layer can enter between bar lines.
     if (this.context?.state === 'running' && !this.settings.paused) {
@@ -349,7 +365,22 @@ class AnniversaryAudio {
     }
   }
 
+  // One beat of the lullaby on the music box, over a slow bass note each bar.
+  private cradle(at: number): void {
+    const beat = this.cradleBeat++ % cradleLength, length = 60 / 72;
+    for (const note of cradleNotes) if (note.pitch && note.at >= beat && note.at < beat + 1) {
+      this.strike(note.pitch + 12, at + (note.at - beat) * length, note.beats * length + 1.6, 'bells', .13, .08);
+    }
+    if (beat % 3 === 1) {
+      const root = cradleBass[(beat - 1) / 3] ?? 48;
+      this.strike(root, at, 3.6, 'piano', .2, -.2);
+      this.strike(root + 7, at + length, 2.8, 'piano', .09, -.1);
+      this.strike(root + 12, at + length * 2, 2.4, 'piano', .09, 0);
+    }
+  }
+
   private compose(at: number): void {
+    if (this.mood === 'lullaby') { this.cradle(at); return; }
     const beatInBar = this.beat % 8;
     const mix = MIXES[this.mood];
     const quiet = ['intro', 'waiting', 'letter', 'hug', 'sitting', 'ending'].includes(this.mood);

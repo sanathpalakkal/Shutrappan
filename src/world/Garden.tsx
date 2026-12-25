@@ -10,6 +10,7 @@ import { GardenPhoto } from './GardenPhoto';
 import { GardenReflections } from './Materials';
 import { Furniture } from './Furniture';
 import { LunchTable } from './Lunch';
+import { Blanket } from './Blanket';
 import { Orchard } from './Orchard';
 import { Avatar } from './Avatar';
 import { useSurfaceTexture } from './SceneFinish';
@@ -17,6 +18,7 @@ import { Bench, CakeTable, Inscription, Lantern, LetterTable, MemoryWalk, Paths,
 import type { NearProp } from './PhysicsWorld';
 import type { Socket } from 'socket.io-client';
 import { LUNCH } from '../../shared/lunch';
+import { NIGHT, REST } from '../../shared/rest';
 import { BENCH, CAKE, LETTER, MEMORY_POINTS, ROLES, distance, type Animation, type Player, type Quality, type Role, type Vec3, type WorldState } from '../../shared/types';
 
 export interface GardenProps {
@@ -27,7 +29,7 @@ export interface GardenProps {
   onPhoto?:(dataUrl:string)=>void;
   onMove: (position:Vec3,rotation:number,animation:'walk'|'idle') => void;
   onInteract: () => void;
-  onNear: (zone:'cake'|'bench'|'lunch'|'letter'|'memory'|'gifts'|'gallery'|'reasons'|null,memoryIndex?:number) => void;
+  onNear: (zone:'cake'|'bench'|'lunch'|'rest'|'letter'|'memory'|'gifts'|'gallery'|'reasons'|null,memoryIndex?:number) => void;
   onReady?: () => void;
   socket?: Socket | null;
   onPlay?: () => void;
@@ -43,7 +45,7 @@ const OBSTACLES: [number,number,number][] = [[0,0,1.48],[6,0,.69],...TREE_POSITI
 // The birthday tablecloth flares to about 1.40 m and hangs to hand height. With
 // the walking margin of .2, bodies stay 1.82 m from its centre, so a hand held
 // out at her side clears the drape.
-const BIRTHDAY_OBSTACLES:[number,number,number][]=[[0,0,1.62],[LUNCH[0],LUNCH[2],.95],...OBSTACLES.slice(1),...BIRTHDAY_STOPS.map(({at:[x,,z]})=>[x,z,.86] as [number,number,number])];
+const BIRTHDAY_OBSTACLES:[number,number,number][]=[[0,0,1.62],[LUNCH[0],LUNCH[2],.95],[REST[0],REST[2]-.1,1.2],...OBSTACLES.slice(1),...BIRTHDAY_STOPS.map(({at:[x,,z]})=>[x,z,.86] as [number,number,number])];
 // Loose gifts are physical bodies now (PhysicsWorld): walking into one nudges it.
 const angularLerp = (a:number,b:number,t:number) => a+Math.atan2(Math.sin(b-a),Math.cos(b-a))*t;
 
@@ -129,6 +131,8 @@ function WalkAndCamera(props: GardenProps & { serverTime:React.MutableRefObject<
   const walkingUntil=useRef<Record<Role,number>>({Sanath:0,Shutrappan:0});
   const wasEntered=useRef(false);
   const wasEating=useRef(false),risingUntil=useRef(0);
+  // Settling onto the blanket and getting up are slower than a step.
+  const settling=useRef<Record<Role,number>>({Sanath:0,Shutrappan:0});
   const onMoveRef=useRef(props.onMove);onMoveRef.current=props.onMove;
   const onInteractRef=useRef(props.onInteract);onInteractRef.current=props.onInteract;
   useEffect(()=>{
@@ -148,7 +152,7 @@ function WalkAndCamera(props: GardenProps & { serverTime:React.MutableRefObject<
     const player=role&&world?world.players[role]:null;
     const cinematic=world?.ceremony.phase==='countdown'||world?.ceremony.phase==='cut';
     const interaction=world?.interaction;
-    const locked=!!cinematic||!!(interaction&&interaction.kind!=='hold')||player?.animation==='sit'||player?.animation==='eat'||(interaction?.kind==='hold'&&interaction.from!==role);
+    const locked=!!cinematic||!!(interaction&&interaction.kind!=='hold')||player?.animation==='sit'||player?.animation==='eat'||player?.animation==='rest'||(interaction?.kind==='hold'&&interaction.from!==role);
     if(role&&player&&(lastRole.current!==role||!initialized.current||entered&&!wasEntered.current)){localPosition.current.fromArray(player.position);lastRole.current=role;initialized.current=true;}
     wasEntered.current=entered;
     if(player&&locked)localPosition.current.lerp(tmpVec.fromArray(player.position),1-Math.exp(-delta*6));
@@ -157,6 +161,7 @@ function WalkAndCamera(props: GardenProps & { serverTime:React.MutableRefObject<
     // Step away from the chair instead of jumping beside it.
     if(wasEating.current&&player?.animation!=='eat')risingUntil.current=clock.elapsedTime+.6;
     wasEating.current=player?.animation==='eat';
+    if(world)for(const r of ROLES)if(world.players[r].animation==='rest')settling.current[r]=clock.elapsedTime+1.1;
     let moving=false;
     if(locked||!entered)velocity.current.set(0,0,0);
     if(role&&player?.online&&entered&&!locked&&props.controlsEnabled!==false){
@@ -193,7 +198,7 @@ function WalkAndCamera(props: GardenProps & { serverTime:React.MutableRefObject<
         const ease=props.reducedMotion?1:1-Math.exp(-delta*5);
         g.position.lerp(tmpVec.set(.378*side,0,1.51),ease);
         g.rotation.y=angularLerp(g.rotation.y,Math.PI+side*.27,ease);
-      }else if(r===role&&!locked){if(clock.elapsedTime<risingUntil.current)g.position.lerp(localPosition.current,1-Math.exp(-delta*10));else g.position.copy(localPosition.current);}else if(interaction?.kind!=='dance'||props.reducedMotion){tmpVec.fromArray(p.position);
+      }else if(r===role&&!locked){if(clock.elapsedTime<Math.max(risingUntil.current,settling.current[r]))g.position.lerp(localPosition.current,1-Math.exp(-delta*(clock.elapsedTime<settling.current[r]?4:10)));else g.position.copy(localPosition.current);}else if(interaction?.kind!=='dance'||props.reducedMotion){tmpVec.fromArray(p.position);
         // Sharing cake brings them a step closer than the server's spacing;
         // both paired moments keep clear of the table.
         let facing=p.rotation;
@@ -207,7 +212,7 @@ function WalkAndCamera(props: GardenProps & { serverTime:React.MutableRefObject<
           const side=r===interaction.from?-1:1;
           tmpVec.set(side*FEED_GAP,0,FEED_Z);facing=-side*Math.PI/2;
         }
-        g.position.lerp(tmpVec,1-Math.exp(-delta*10));g.rotation.y=angularLerp(g.rotation.y,facing,1-Math.exp(-delta*9));}
+        g.position.lerp(tmpVec,1-Math.exp(-delta*(clock.elapsedTime<settling.current[r]?4:10)));g.rotation.y=angularLerp(g.rotation.y,facing,1-Math.exp(-delta*9));}
       if(props.birthday&&p.animation==='sit')g.position.z=-12.08;
       if(props.birthday&&cinematic&&world?.ceremony.startAt){
         const age=(now-world.ceremony.startAt)/1000;
@@ -231,7 +236,7 @@ function WalkAndCamera(props: GardenProps & { serverTime:React.MutableRefObject<
     }
     if(role&&player&&entered&&clock.elapsedTime-lastNear.current>.25){const p:Vec3=[localPosition.current.x,0,localPosition.current.z];let zone:Parameters<GardenProps['onNear']>[0]=null,index:number|undefined;
       if(props.birthday)zone=BIRTHDAY_STOPS.find(s=>distance(s.at,p)<2.2)?.zone??null;
-      if(zone){}else if(distance(p,CAKE)<(props.birthday?3.45:3.2))zone='cake';else if(distance(p,BENCH)<2.7)zone='bench';else if(distance(p,LETTER)<1.9)zone='letter';else if(props.birthday&&distance(p,LUNCH)<2.4)zone='lunch';else if(!props.birthday){index=MEMORY_POINTS.findIndex(m=>distance(p,m)<1.8);if(index>=0)zone='memory';else index=undefined;}props.onNear(zone,index);lastNear.current=clock.elapsedTime;}
+      if(zone){}else if(distance(p,CAKE)<(props.birthday?3.45:3.2))zone='cake';else if(distance(p,BENCH)<2.7)zone='bench';else if(distance(p,LETTER)<1.9)zone='letter';else if(props.birthday&&distance(p,LUNCH)<2.4)zone='lunch';else if(props.birthday&&distance(p,REST)<2.6)zone='rest';else if(!props.birthday){index=MEMORY_POINTS.findIndex(m=>distance(p,m)<1.8);if(index>=0)zone='memory';else index=undefined;}props.onNear(zone,index);lastNear.current=clock.elapsedTime;}
     if(!entered||!role||!player){const a=props.reducedMotion?.46:.46+Math.sin(clock.elapsedTime*.035)*.025;cameraDestination.set(Math.sin(a)*11.8,5.7,Math.cos(a)*11.8);targetDestination.set(0,1.3,-1.5);}
     else if(props.birthday&&player.animation==='sit'){
       const age=world?.surpriseAt?(now-world.surpriseAt)/1000:0;
@@ -244,6 +249,14 @@ function WalkAndCamera(props: GardenProps & { serverTime:React.MutableRefObject<
       const back=Math.max(1,1.34*gl.domElement.height/gl.domElement.width);
       targetDestination.set(LUNCH[0],1.03-.12*(back-1),LUNCH[2]);
       cameraDestination.copy(targetDestination).add(tmpVec.set(.22,.72*back,2.35*back));
+    }
+    else if(player.animation==='rest'){
+      // From the foot of the blanket, then up to the stars once they say good night.
+      const back=Math.max(1,.86*gl.domElement.height/gl.domElement.width);
+      const said=world?.goodnight?.[role],tilt=said?step((now-said)/1000,...NIGHT.tilt):0;
+      targetDestination.set(REST[0],.5,REST[2]+.3);
+      cameraDestination.copy(targetDestination).add(tmpVec.set(.12,1.75*back,-2.6*back));
+      targetDestination.lerp(tmpVec.copy(cameraDestination).add(point.set(0,3.5,2.3)),tilt);
     }
     else if(wishing){
       const aspect=gl.domElement.width/gl.domElement.height;
@@ -348,10 +361,10 @@ function World(props:GardenProps) {
     <StringLights halos={props.birthday||props.quality!=='low'}/>
     {props.birthday?<><BirthdayDecor/><Border quality={props.quality}/><PathLight/></>:<><Arch/><MemoryWalk/></>}
     <CakeTable world={props.world} serverTime={serverTime} birthdayCake={props.birthday?<><Drapery/><BirthdayCake ceremony={props.world?.ceremony} serverTime={serverTime} reducedMotion={props.reducedMotion} fed={props.world?.fed} feeding={props.world?.interaction?.kind==='feed'?props.world.interaction:null}/></>:null}/>
-    {props.birthday?<><Furniture/><LunchTable seated={!!key&&props.world?.players[key].animation==='eat'} meals={props.world?.lunch} serverTime={serverTime} reducedMotion={props.reducedMotion} quality={props.quality}/></>:<Bench/>}<LetterTable birthday={props.birthday}/>
+    {props.birthday?<><Furniture/><LunchTable seated={!!key&&props.world?.players[key].animation==='eat'} meals={props.world?.lunch} serverTime={serverTime} reducedMotion={props.reducedMotion} quality={props.quality}/><Blanket world={props.world} role={key} serverTime={serverTime} reducedMotion={props.reducedMotion} quality={props.quality}/></>:<Bench/>}<LetterTable birthday={props.birthday}/>
     {!props.birthday&&[[-4.1,0,2.7],[4.1,0,2.7],[-3.8,0,-3],[3.8,0,-3],[-1.7,0,7],[1.7,0,7]].map((p,i)=><Lantern key={i} position={p as Vec3} light={props.quality!=='low'&&i<2}/>)}
     <Atmosphere birthday={props.birthday} quality={props.quality} reducedMotion={props.reducedMotion} world={props.world} serverTime={serverTime}/>
-    {props.entered&&props.world&&ROLES.filter(r=>props.world!.players[r].online).map(r=>{const p=props.world!.players[r];let animation:Animation=p.animation;if(r===key&&walking[r]&&p.animation!=='hold')animation='walk';return <PlayerFigure key={r+props.world!.createdAt} player={p} register={setGroup}><Avatar role={r} posing={posing} birthday={props.birthday} reducedMotion={props.reducedMotion} animation={animation} moving={walking[r]} time={animationTime} mealAt={props.world!.lunch?.[r]} serverTime={serverTime} wishing={props.birthday&&byCandles(props.world)?props.world!.ceremony.phase:undefined} label={!ceremonyActive&&!(props.birthday&&byCandles(props.world))&&!props.world?.interaction&&p.animation!=='eat'&&distance(props.world!.players.Sanath.position,props.world!.players.Shutrappan.position)>1.15} holdSide={props.world?.interaction?.from===r?'right':'left'} feeding={props.world?.interaction?.from===r} piece={Math.max(0,props.world!.fed.indexOf(r))}/></PlayerFigure>;})}
+    {props.entered&&props.world&&ROLES.filter(r=>props.world!.players[r].online).map(r=>{const p=props.world!.players[r];let animation:Animation=p.animation;if(r===key&&walking[r]&&p.animation!=='hold')animation='walk';return <PlayerFigure key={r+props.world!.createdAt} player={p} register={setGroup}><Avatar role={r} posing={posing} birthday={props.birthday} reducedMotion={props.reducedMotion} animation={animation} moving={walking[r]} time={animationTime} mealAt={props.world!.lunch?.[r]} asleep={p.animation==='rest'&&!!props.world!.goodnight?.[r]&&props.world!.serverNow>props.world!.goodnight[r]!+2500} serverTime={serverTime} wishing={props.birthday&&byCandles(props.world)?props.world!.ceremony.phase:undefined} label={!ceremonyActive&&!(props.birthday&&byCandles(props.world))&&!props.world?.interaction&&p.animation!=='eat'&&p.animation!=='rest'&&distance(props.world!.players.Sanath.position,props.world!.players.Shutrappan.position)>1.15} holdSide={props.world?.interaction?.from===r?'right':'left'} feeding={props.world?.interaction?.from===r} piece={Math.max(0,props.world!.fed.indexOf(r))}/></PlayerFigure>;})}
     <WalkAndCamera key={props.world?.createdAt} {...props} serverTime={serverTime} time={animationTime} groups={groups} onWalking={updateWalking}/>
     {props.birthday&&<Suspense fallback={null}><PhysicsWorld groups={groups} socket={props.socket} role={props.role} reducedMotion={props.reducedMotion} popped={props.world?.popped} unwrapped={props.world?.unwrapped} round={props.world?.createdAt} active={props.entered&&props.controlsEnabled!==false} onNear={props.onNearProp} onTap={props.onTapProp}/></Suspense>}
     {props.birthday&&props.entered&&props.world&&props.onPhoto&&<GardenPhoto groups={groups} world={props.world} serverTime={serverTime} onPhoto={props.onPhoto}/>} 

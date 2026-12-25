@@ -3,12 +3,14 @@ import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import type { BirthdayContent, BirthdayFrame, BirthdayLetter } from '../shared/birthday.js';
 import { MEMORY_POINTS } from '../shared/types.js';
+import { nightIndex } from '../shared/rest.js';
 
 // Private content is kept out of the repository, so hosts without a durable data
 // directory can supply the same files through environment variables instead.
 const birthdayFiles: [string, string][] = [
   ['birthday.json', 'BIRTHDAY_CONTENT_JSON'],
   ['birthday-letter.json', 'BIRTHDAY_LETTER_JSON'],
+  ['goodnight.json', 'GOODNIGHT_JSON'],
 ];
 
 // First run (including an empty Docker volume or serverless /tmp). Never overwrite a personal edit.
@@ -71,4 +73,28 @@ export async function birthdayLetter(directory: string): Promise<BirthdayLetter>
     salutation: text(letter.salutation), paragraphs: letter.paragraphs.map(text),
     signature: text(letter.signature), ready: flag(letter.ready),
   };
+}
+
+// Impersonal stand-ins until goodnight.json holds the real ones.
+const plainNotes = [
+  'The day is done, and you did enough. Rest now.',
+  'Same moon, same stars, wherever we are.',
+  'Close your eyes. Tomorrow can wait until morning.',
+];
+
+export async function goodnightNotes(directory: string): Promise<string[]> {
+  let content: { notes: string[] };
+  try { content = await readJson(directory, 'goodnight.json'); }
+  catch (error) {
+    if (error && typeof error === 'object' && 'code' in error && error.code === 'ENOENT') return plainNotes;
+    throw error;
+  }
+  if (!Array.isArray(content.notes) || !content.notes.length) throw new Error('Include at least one good night note.');
+  return content.notes.map(text);
+}
+
+// Only tonight's note leaves the server, so the others stay a surprise.
+export async function goodnightNote(directory: string, now = Date.now()): Promise<{ note: string }> {
+  const notes = await goodnightNotes(directory);
+  return { note: notes[nightIndex(now, notes.length)] };
 }

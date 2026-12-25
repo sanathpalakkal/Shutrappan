@@ -10,7 +10,7 @@ import { Server } from 'socket.io';
 import type { Role, ActionResult, ChatMessage, GardenMode, PropPose } from '../shared/types.js';
 import { parsePropPoses, partnerOf } from '../shared/types.js';
 import { createSession, encodeSession, equalSecret, isRole, readSession, requiresCode, roleGrant, sessionCookie } from './auth.js';
-import { birthdayContent, birthdayLetter, seedBirthday } from './birthday.js';
+import { birthdayContent, birthdayLetter, goodnightNote, seedBirthday } from './birthday.js';
 import { fetchMissing } from './cloud.js';
 import type { Session } from './auth.js';
 import type { ServerConfig } from './config.js';
@@ -153,6 +153,12 @@ export async function createAnniversaryServer(config: ServerConfig, http = creat
     await fetchMissing(config.cloud, config.dataDir, 'birthday.json');
     try { response.json(await birthdayContent(config.dataDir)); }
     catch { response.status(422).json({ ok: false, error: 'Please check birthday.json for 23 reasons, six garden notes and the gift and photo settings.' }); }
+  });
+  app.get('/api/birthday/goodnight', async (request, response) => {
+    if (!verifiedSession(request)) { response.status(401).json({ ok: false, error: 'Choose your character first.' }); return; }
+    await fetchMissing(config.cloud, config.dataDir, 'goodnight.json');
+    try { response.json(await goodnightNote(config.dataDir)); }
+    catch { response.status(422).json({ ok: false, error: 'Please check goodnight.json for a list of notes.' }); }
   });
   app.get(['/api/letter', '/api/birthday/letter'], async (request, response) => {
     const session = verifiedSession(request);

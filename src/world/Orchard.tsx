@@ -2,6 +2,7 @@ import { memo, useEffect, useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
 import type { Quality } from '../../shared/types';
+import { REST } from '../../shared/rest';
 import { Instanced, seeded, TREE_POSITIONS } from './SceneObjects';
 import { LightHalos } from './SceneFinish';
 
@@ -101,6 +102,7 @@ export const Orchard=memo(function Orchard({quality,still}:{quality:Quality;stil
       const x=seeded(i*11)*34-17,z=seeded(i*11+1)*28-14;
       if(Math.hypot(x,z)<4.72||Math.abs(x)<(z>0?1.33:1.25))continue;
       if(Math.abs(Math.abs(x)-2.42)<.3&&Math.abs(z-7)<.33)continue;
+      if(Math.abs(x-REST[0])<1.28&&Math.abs(z-REST[2]+.13)<1.46)continue; // Nothing grows through the blanket.
       const h=.058+.122*seeded(i*11+2);
       color.set(['#526840','#55704a','#324d44','#826c4b'][i%4]);
       for(let j=0;j<5;j++){

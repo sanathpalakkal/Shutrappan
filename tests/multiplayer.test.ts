@@ -9,6 +9,7 @@ import { once } from 'node:events';
 import type { AddressInfo } from 'node:net';
 import { io, type Socket } from 'socket.io-client';
 import { createAnniversaryServer } from '../server/app.ts';
+import { goodnightNote } from '../server/birthday.ts';
 import type { ServerConfig } from '../server/config.ts';
 import type { Action, ActionResult, ChatMessage, Role, WorldState } from '../shared/types.ts';
 import { privateFilePatterns, privateFileRequest } from '../server/private-files.ts';
@@ -580,6 +581,68 @@ test('lunch seats both players, serves seconds only after an empty plate and blo
     assert.equal((await action(again, { type: 'reset', createdAt: world.state.createdAt })).ok, true);
     assert.deepEqual(world.state.lunch, {});
     assert.equal(f.server.world.state.lunch?.Shutrappan, undefined);
+  } finally { await f.cleanup(); }
+});
+
+test('the blanket takes one or both, says good night together and wakes each player alone', async () => {
+  const f = await fixture();
+  try {
+    const { sanath: a, shutrappan: b, reconnectB } = await birthdayPair(f);
+    let world = f.server.birthdayWorld;
+    assert.equal((await action(b, { type: 'rest' })).ok, false, 'too far away');
+    assert.equal((await action(b, { type: 'goodnight' })).ok, false, 'not lying down');
+    for (const role of ['Sanath', 'Shutrappan'] as const) world.state.players[role].position = [-5.6, 0, -8.8];
+    assert.equal((await action(a, { type: 'request', kind: 'hug' })).ok, true);
+    assert.equal((await action(b, { type: 'rest' })).ok, true, 'one player can lie down alone');
+    assert.equal(world.state.invitation, null);
+    assert.equal((await send(b, 'move', { position: [-5.6, 0, -8.8], rotation: 0, animation: 'walk' })).ok, false);
+    for (const value of [{ type: 'rest' }, { type: 'wave' }, { type: 'sit' }] as Action[]) assert.equal((await action(b, value)).ok, false);
+    assert.equal((await action(a, { type: 'request', kind: 'hold' })).ok, false);
+    assert.equal((await action(a, { type: 'goodnight' })).ok, false);
+    assert.equal((await action(a, { type: 'rest' })).ok, true);
+    assert.notDeepEqual(world.state.players.Sanath.position, world.state.players.Shutrappan.position);
+    const seen = next<WorldState>(a, 'world', s => !!s.goodnight?.Sanath);
+    assert.equal((await action(b, { type: 'goodnight' })).ok, true);
+    const { goodnight } = await seen;
+    assert.equal(goodnight!.Sanath, goodnight!.Shutrappan);
+    assert.equal((await action(a, { type: 'goodnight' })).ok, false, 'already asleep');
+    assert.equal((await action(a, { type: 'stand' })).ok, true);
+    assert.equal(world.state.goodnight!.Sanath, undefined);
+    assert.equal(world.state.goodnight!.Shutrappan, goodnight!.Shutrappan, 'the other one sleeps on');
+    await f.restart();
+    world = f.server.birthdayWorld;
+    const again = await reconnectB();
+    assert.equal(world.state.players.Shutrappan.animation, 'rest');
+    assert.equal((await action(again, { type: 'stand' })).ok, true);
+    const [x, , z] = world.state.players.Shutrappan.position;
+    assert.equal((await send(again, 'move', { position: [x, 0, z + .3], rotation: 0, animation: 'walk' })).ok, true);
+    // A garden saved before the blanket existed still works.
+    delete world.state.goodnight;
+    assert.equal((await action(again, { type: 'rest' })).ok, true);
+    assert.equal((await action(again, { type: 'goodnight' })).ok, true);
+    assert.equal((await action(again, { type: 'reset', createdAt: world.state.createdAt })).ok, true);
+    assert.deepEqual(world.state.goodnight, {});
+  } finally { await f.cleanup(); }
+});
+
+test('only tonight’s note is sent, in turn, with plain notes until the private file exists', async () => {
+  const f = await fixture();
+  try {
+    const { cookie } = await f.login('Shutrappan');
+    const get = () => fetch(f.url + '/api/birthday/goodnight', { headers: { Cookie: cookie } });
+    assert.equal((await fetch(f.url + '/api/birthday/goodnight')).status, 401);
+    const path = join(f.config.dataDir, 'goodnight.json');
+    await rm(path, { force: true });
+    assert.ok((await (await get()).json() as { note: string }).note);
+    await writeFile(path, JSON.stringify({ notes: ['one', 'two', 'three'] }));
+    const day = 86400000, nights = [];
+    for (let i = 0; i < 4; i++) nights.push((await goodnightNote(f.config.dataDir, day * (30 + i))).note);
+    assert.deepEqual(nights, ['one', 'two', 'three', 'one']);
+    assert.deepEqual(Object.keys(await (await get()).json() as object), ['note']);
+    for (const broken of ['{"notes":[]}', '{"notes":[4]}', 'nonsense']) {
+      await writeFile(path, broken);
+      assert.equal((await get()).status, 422);
+    }
   } finally { await f.cleanup(); }
 });
 
