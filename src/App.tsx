@@ -10,7 +10,7 @@ import { useWorld } from './useWorld';
 import { ChapterMark, CoverMark, Fullscreen, Opening, Preparing } from './birthday/Opening';
 import type { NearProp } from './world/PhysicsWorld';
 import { BirthdayActions, cakeAction, Explore, Finale, Snapshot, Together, TreatReveal, useBirthdaySong, type BirthdayPanel, type Zone } from './birthday/Celebration';
-import { GoodNight, useNightNote } from './birthday/GoodNight';
+import { GoodNight, useNight } from './birthday/GoodNight';
 import { Keepsakes, syncKeepsakeReset, type Keepsake } from './birthday/Keepsakes';
 const birthday = !/^\/anniversary\/?$/.test(location.pathname);
 const entryRoles: Role[] = birthday ? ['Shutrappan', 'Sanath'] : ['Sanath', 'Shutrappan'];
@@ -83,7 +83,7 @@ export default function App() {
   const inFinale = surpriseElapsed >= 0 && surpriseElapsed < 42000;
   const nightAt = role && mine?.animation === 'rest' ? world?.goodnight?.[role] : undefined;
   const nightElapsed = nightAt ? now + room.offset.current - nightAt : -1;
-  const nightNote = useNightNote(birthday && mine?.animation === 'rest');
+  const nightNote = useNight(birthday && mine?.animation === 'rest', world?.songAt, room.offset);
   const close = () => { setCode(''); setPanel(null); };
   const resetBirthday = async () => {
     if (!world || resetting) return;

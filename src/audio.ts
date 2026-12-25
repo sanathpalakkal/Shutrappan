@@ -94,6 +94,38 @@ class AnniversaryAudio {
   private enabled = false;
   private song: { since: number; next: number; beat: number; track?: AudioBuffer; source?: AudioBufferSourceNode } | null = null;
   private recording?: AudioBuffer;
+  private night?: { track: AudioBuffer; since: number; source?: AudioBufferSourceNode; gain?: GainNode; origin: number };
+
+  /** The song in the shared earphones. It repeats, at the same moment on both devices. */
+  async playNight(file: string, since: number, signal: AbortSignal) {
+    if (!this.context || !file) return;
+    const response = await fetch('/api/photos/' + encodeURIComponent(file), { signal });
+    if (!response.ok) throw new Error('Missing good night song');
+    const track = await this.context.decodeAudioData(await response.arrayBuffer());
+    if (!signal.aborted) { this.stopNight(); this.night = { track, since, origin: 0 }; }
+  }
+
+  stopNight(): void {
+    const night = this.night, ctx = this.context;
+    this.night = undefined;
+    if (!night?.source || !night.gain || !ctx) return;
+    this.ramp(night.gain.gain, 0, 1.2);
+    try { night.source.stop(ctx.currentTime + 1.3); } catch { /* Already ended. */ }
+  }
+
+  private nightSong(ctx: AudioContext): void {
+    const night = this.night!, elapsed = (Date.now() - night.since) / 1000;
+    if (elapsed < 0) return;
+    if (night.source && Math.abs(night.origin + elapsed - ctx.currentTime) < .4) return;
+    night.source?.stop();
+    const gain = night.gain = ctx.createGain(), source = night.source = ctx.createBufferSource();
+    gain.gain.setValueAtTime(0, ctx.currentTime); gain.gain.linearRampToValueAtTime(1, ctx.currentTime + 1.2);
+    source.buffer = night.track; source.loop = true;
+    source.connect(gain).connect(this.music!);
+    source.onended = () => { source.disconnect(); gain.disconnect(); };
+    source.start(ctx.currentTime, elapsed % night.track.duration);
+    night.origin = ctx.currentTime - elapsed;
+  }
 
   async loadRecording(file: string, signal: AbortSignal) {
     this.recording = undefined;
@@ -353,6 +385,7 @@ class AnniversaryAudio {
     if (!ctx || ctx.state !== 'running' || this.settings.paused || document.hidden) return;
     const now = ctx.currentTime;
     if (this.song) { this.birthdayNotes(ctx); return; }
+    if (this.night) { this.nightSong(ctx); return; }
     // A suspended tab resumes on the same phrase without scheduling a burst of missed notes.
     if (this.nextBeat < now - .2) this.nextBeat = now + .08;
     while (this.nextBeat < now + .3) { this.compose(this.nextBeat); this.nextBeat += 60 / 72; this.beat++; }

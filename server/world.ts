@@ -2,7 +2,7 @@ import { CAKE, BENCH, MEMORY_POINTS, ROLES, SPAWNS, distance, partnerOf } from '
 import type { Action, ActionResult, GardenMode, Role, Vec3, WorldState } from '../shared/types.js';
 import { BALLOON_COUNT, TREATS } from '../shared/treats.js';
 import { LUNCH, lunchExit, lunchFacing, lunchFinished, lunchSeat } from '../shared/lunch.js';
-import { restExit, restSpot, REST } from '../shared/rest.js';
+import { restExit, restSpot, REST, SONG_DELAY } from '../shared/rest.js';
 import type { WorldStore } from './store.js';
 
 const okay: ActionResult = { ok: true };
@@ -15,7 +15,7 @@ function freshWorld(now: number): WorldState {
       Shutrappan: { role: 'Shutrappan', position: [...SPAWNS.Shutrappan], rotation: Math.PI, animation: 'idle', online: false, memories: [] },
     },
     ceremony: { phase: 'waiting', ready: [], startAt: null, litAt: null },
-    interaction: null, invitation: null, fed: [], surpriseAt: null, photoAt: null, popped: [], unwrapped: [], lunch: {}, goodnight: {}, createdAt: now, serverNow: now,
+    interaction: null, invitation: null, fed: [], surpriseAt: null, photoAt: null, popped: [], unwrapped: [], lunch: {}, goodnight: {}, songAt: null, createdAt: now, serverNow: now,
   };
 }
 
@@ -210,7 +210,7 @@ export class GardenWorld {
     if (this.busy()) return no('Enjoy this moment together.');
     if (['request', 'feed'].includes(action.type)) {
       if (this.someoneIs('eat')) return no('Finish your lunch first, then stand up.');
-      if (this.someoneIs('rest')) return no('Get up from the blanket first.');
+      if (this.someoneIs('rest')) return no('Get up from the grass first.');
     }
     if (player.animation === 'rest' && ['wave', 'sit', 'rest'].includes(action.type)) return no('You are already lying down.');
     if (player.animation === 'eat' && ['wave', 'sit'].includes(action.type)) return no('Stand up from lunch first.');
@@ -232,20 +232,22 @@ export class GardenWorld {
       }
       case 'rest':
         if (this.mode !== 'birthday') return no('Unknown interaction.');
-        if (distance(player.position, REST) > 3) return no('Come closer to the blanket.');
+        if (distance(player.position, REST) > 3) return no('Come closer to the flowers under the lanterns.');
         this.state.invitation = null;
         this.waves.delete(role);
         player.animation = 'rest';
         player.position = restSpot(role);
         player.rotation = Math.PI;
         delete this.state.goodnight?.[role];
+        // Whoever comes second gets the other earbud, and it starts again for both.
+        this.state.songAt = now + SONG_DELAY;
         break;
       case 'goodnight': {
         if (this.mode !== 'birthday') return no('Unknown interaction.');
-        if (player.animation !== 'rest') return no('Lie down on the blanket first.');
+        if (player.animation !== 'rest') return no('Lie down in the grass first.');
         const nights = this.state.goodnight ??= {};
         if (nights[role]) return no('You already said good night. Sweet dreams.');
-        // Everyone on the blanket drifts off together.
+        // Everyone lying here drifts off together.
         for (const r of ROLES) if (this.state.players[r].online && this.state.players[r].animation === 'rest') nights[r] ??= now + 400;
         break;
       }

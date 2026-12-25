@@ -6,16 +6,22 @@ import { readJson } from '../api';
 import { audioManager } from '../audio';
 
 // Asked for on lying down, so the words are ready when the star has passed.
-export function useNightNote(resting:boolean) {
-  const [note,setNote]=useState('');
+export function useNight(resting:boolean,songAt:number|null|undefined,offset:React.MutableRefObject<number>) {
+  const [{note,music},setNight]=useState({note:'',music:''});
   useEffect(()=>{
     if(!resting)return;
     const controller=new AbortController();
     void fetch('/api/birthday/goodnight',{signal:controller.signal})
-      .then(async response=>response.ok?(await readJson<{note:string}>(response))?.note??'':'')
-      .then(setNote).catch(()=>{/* The night goes on without a note. */});
+      .then(async response=>response.ok?await readJson<{note:string;music:string}>(response):null)
+      .then(night=>{if(night)setNight(night)}).catch(()=>{/* The night goes on without a note. */});
     return ()=>controller.abort();
   },[resting]);
+  useEffect(()=>{
+    if(!resting||!songAt||!music)return;
+    const controller=new AbortController();
+    void audioManager.playNight(music,songAt-offset.current,controller.signal).catch(()=>{/* The lullaby keeps playing. */});
+    return ()=>{controller.abort();audioManager.stopNight()};
+  },[resting,songAt,music,offset]);
   return note;
 }
 
@@ -28,7 +34,7 @@ export function GoodNight({role,note,elapsed,wake}:{role:Role;note:string;elapse
   const dark=age>=NIGHT.dark,end=age>=NIGHT.end;
   return <div className={`good-night ${dark?'is-dark':''}`}>
     <div aria-live="polite">
-      {age>=NIGHT.note&&!dark&&note&&<p className="night-note">{note}</p>}
+      {age>=NIGHT.note&&age<NIGHT.noteEnds+2&&note&&<p className={`night-note ${age>=NIGHT.noteEnds?'is-gone':''}`}>{note}</p>}
       {end&&<><h2>Good night, {role}.</h2><p className="night-end">See you in tonight’s dream.</p></>}
     </div>
     <button className={end?'is-ready':''} onClick={wake}><Sunrise size={17}/> Wake up in the garden</button>

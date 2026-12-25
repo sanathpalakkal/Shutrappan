@@ -157,8 +157,14 @@ export async function createAnniversaryServer(config: ServerConfig, http = creat
   app.get('/api/birthday/goodnight', async (request, response) => {
     if (!verifiedSession(request)) { response.status(401).json({ ok: false, error: 'Choose your character first.' }); return; }
     await fetchMissing(config.cloud, config.dataDir, 'goodnight.json');
-    try { response.json(await goodnightNote(config.dataDir)); }
-    catch { response.status(422).json({ ok: false, error: 'Please check goodnight.json for a list of notes.' }); }
+    try {
+      const night = await goodnightNote(config.dataDir);
+      // Without the song itself, the garden plays its own lullaby.
+      if (night.music) await fetchMissing(config.cloud, config.dataDir, 'photos/' + night.music);
+      if (!existsSync(resolve(config.dataDir, 'photos', night.music))) night.music = '';
+      response.json(night);
+    }
+    catch { response.status(422).json({ ok: false, error: 'Please check goodnight.json for a list of notes and the song file name.' }); }
   });
   app.get(['/api/letter', '/api/birthday/letter'], async (request, response) => {
     const session = verifiedSession(request);

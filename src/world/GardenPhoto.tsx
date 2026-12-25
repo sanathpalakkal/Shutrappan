@@ -47,8 +47,8 @@ export function GardenPhoto({groups,world,serverTime,onPhoto}:{
       lens.position.copy(mid).add(new THREE.Vector3(0,.11,Math.cos(angle)*distance));
     }
     if(figures.some(({player})=>player.animation==='rest')){
-      // Look down on the blanket from its foot instead of across it.
-      mid.y=.35;lens.position.copy(mid).add(new THREE.Vector3(0,d*.62,-d*.8));
+      // Look down on them from their feet instead of across it.
+      mid.y=.2;lens.position.copy(mid).add(new THREE.Vector3(0,d*.8,-d*.42));
     }
     lens.lookAt(mid);lens.updateProjectionMatrix();
     const hidden:THREE.Sprite[]=[];

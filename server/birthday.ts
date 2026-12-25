@@ -82,19 +82,19 @@ const plainNotes = [
   'Close your eyes. Tomorrow can wait until morning.',
 ];
 
-export async function goodnightNotes(directory: string): Promise<string[]> {
-  let content: { notes: string[] };
+export async function goodnightFile(directory: string): Promise<{ notes: string[]; music: string }> {
+  let content: { notes: string[]; music?: string };
   try { content = await readJson(directory, 'goodnight.json'); }
   catch (error) {
-    if (error && typeof error === 'object' && 'code' in error && error.code === 'ENOENT') return plainNotes;
+    if (error && typeof error === 'object' && 'code' in error && error.code === 'ENOENT') return { notes: plainNotes, music: '' };
     throw error;
   }
   if (!Array.isArray(content.notes) || !content.notes.length) throw new Error('Include at least one good night note.');
-  return content.notes.map(text);
+  return { notes: content.notes.map(text), music: media(content.music ?? '') };
 }
 
 // Only tonight's note leaves the server, so the others stay a surprise.
-export async function goodnightNote(directory: string, now = Date.now()): Promise<{ note: string }> {
-  const notes = await goodnightNotes(directory);
-  return { note: notes[nightIndex(now, notes.length)] };
+export async function goodnightNote(directory: string, now = Date.now()): Promise<{ note: string; music: string }> {
+  const { notes, music } = await goodnightFile(directory);
+  return { note: notes[nightIndex(now, notes.length)], music };
 }

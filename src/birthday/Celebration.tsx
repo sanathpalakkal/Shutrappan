@@ -46,7 +46,7 @@ const places = [
 export function Explore({role, world, act, open, close}:{role:Role;world:WorldState;act:(a:Action)=>void;open:(s:Keepsake)=>void;close:()=>void}) {
   const found=world.unwrapped??[],popped=world.popped?.length??0;
   return <Dialog title="Your little world" onClose={close} className="destinations">
-    <p className="panel-intro">Walk to each spot or open it here. Lunch is ready on the table to the left of the cake. Meet by the cake for a wish, then sit together by the lake for the fireworks. When the day is over, a blanket is waiting under the lanterns to the left of the bench.</p>
+    <p className="panel-intro">Walk to each spot or open it here. Lunch is ready on the table to the left of the cake. Meet by the cake for a wish, then sit together by the lake for the fireworks. When the day is over, lie down in the flowers under the lanterns, to the left of the bench, and share your earphones.</p>
     {places.map(([key,Icon,title,hint])=>
       <button key={key} disabled={key==='letter' && role!=='Shutrappan'} onClick={()=>open(key)}>
         <Icon size={22}/><span>{title}<small>{key==='letter' && role!=='Shutrappan'?'Sealed for Shutrappan':hint}</small></span><ChevronRight size={16}/>
@@ -145,11 +145,11 @@ export function BirthdayActions({role,world,act,zone,interact,near,play,now,open
         <button onClick={interact}>Stand up <span className="keycap">E</span></button>
       </>
       : lying ? <>
-        <p>{players[partner].animation==='rest'&&online?'Just us, and all of these stars.':'Get comfortable. The stars are out.'}</p>
+        <p>{players[partner].animation==='rest'&&online?'One song, one pair of earphones, just us.':'One earphone is yours. The other is waiting for '+partner+'.'}</p>
         <button className="primary" onClick={()=>act({type:'goodnight'})}><MoonStar size={17}/> Say good night</button>
         <button onClick={interact}>Get up <span className="keycap">E</span></button>
       </>
-      : zone==='rest' ? <button className="primary" onClick={interact}><MoonStar size={17}/> Lie down under the stars <span className="keycap">E</span></button>
+      : zone==='rest' ? <button className="primary" onClick={interact}><MoonStar size={17}/> Lie down in the grass <span className="keycap">E</span></button>
       : zone==='lunch' ? <button className="primary" onClick={interact}><Utensils size={17}/> Sit down for lunch <span className="keycap">E</span></button>
       : atCake ? <div className="wish-prompt">
         <p>{!partnerByCake?'Waiting for '+partner+' by the cake':phase==='waiting'?'A candle for every year':phase==='lit'?'Make a wish, Shutrappan…':ready.includes(role)?'Waiting for '+partner+' to cut together…':ready.includes(partner)?partner+' is ready. Your turn!':'Your wish is safe with the stars.'}</p>

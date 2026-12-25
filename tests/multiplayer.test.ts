@@ -584,7 +584,7 @@ test('lunch seats both players, serves seconds only after an empty plate and blo
   } finally { await f.cleanup(); }
 });
 
-test('the blanket takes one or both, says good night together and wakes each player alone', async () => {
+test('the grass takes one or both, says good night together and wakes each player alone', async () => {
   const f = await fixture();
   try {
     const { sanath: a, shutrappan: b, reconnectB } = await birthdayPair(f);
@@ -595,12 +595,15 @@ test('the blanket takes one or both, says good night together and wakes each pla
     assert.equal((await action(a, { type: 'request', kind: 'hug' })).ok, true);
     assert.equal((await action(b, { type: 'rest' })).ok, true, 'one player can lie down alone');
     assert.equal(world.state.invitation, null);
+    const alone = world.state.songAt!;
+    assert.ok(alone > Date.now());
     assert.equal((await send(b, 'move', { position: [-5.6, 0, -8.8], rotation: 0, animation: 'walk' })).ok, false);
     for (const value of [{ type: 'rest' }, { type: 'wave' }, { type: 'sit' }] as Action[]) assert.equal((await action(b, value)).ok, false);
     assert.equal((await action(a, { type: 'request', kind: 'hold' })).ok, false);
     assert.equal((await action(a, { type: 'goodnight' })).ok, false);
     assert.equal((await action(a, { type: 'rest' })).ok, true);
     assert.notDeepEqual(world.state.players.Sanath.position, world.state.players.Shutrappan.position);
+    assert.ok(world.state.songAt! > alone, 'the song starts again once both share the earphones');
     const seen = next<WorldState>(a, 'world', s => !!s.goodnight?.Sanath);
     assert.equal((await action(b, { type: 'goodnight' })).ok, true);
     const { goodnight } = await seen;
@@ -616,7 +619,7 @@ test('the blanket takes one or both, says good night together and wakes each pla
     assert.equal((await action(again, { type: 'stand' })).ok, true);
     const [x, , z] = world.state.players.Shutrappan.position;
     assert.equal((await send(again, 'move', { position: [x, 0, z + .3], rotation: 0, animation: 'walk' })).ok, true);
-    // A garden saved before the blanket existed still works.
+    // A garden saved before this existed still works.
     delete world.state.goodnight;
     assert.equal((await action(again, { type: 'rest' })).ok, true);
     assert.equal((await action(again, { type: 'goodnight' })).ok, true);
@@ -638,8 +641,13 @@ test('only tonight’s note is sent, in turn, with plain notes until the private
     const day = 86400000, nights = [];
     for (let i = 0; i < 4; i++) nights.push((await goodnightNote(f.config.dataDir, day * (30 + i))).note);
     assert.deepEqual(nights, ['one', 'two', 'three', 'one']);
-    assert.deepEqual(Object.keys(await (await get()).json() as object), ['note']);
-    for (const broken of ['{"notes":[]}', '{"notes":[4]}', 'nonsense']) {
+    assert.deepEqual(Object.keys(await (await get()).json() as object), ['note', 'music']);
+    await writeFile(path, JSON.stringify({ notes: ['one'], music: 'our-song.mp3' }));
+    assert.deepEqual(await (await get()).json(), { note: 'one', music: '' }, 'the song is not there yet');
+    await mkdir(join(f.config.dataDir, 'photos'), { recursive: true });
+    await writeFile(join(f.config.dataDir, 'photos', 'our-song.mp3'), 'song');
+    assert.deepEqual(await (await get()).json(), { note: 'one', music: 'our-song.mp3' });
+    for (const broken of ['{"notes":[]}', '{"notes":[4]}', '{"notes":["a"],"music":"../x"}', 'nonsense']) {
       await writeFile(path, broken);
       assert.equal((await get()).status, 422);
     }

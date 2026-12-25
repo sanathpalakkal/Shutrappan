@@ -53,7 +53,6 @@ export function Avatar({ role, animation, moving, time, wishing, posing=false, b
     mouths.set(role,anchor);rigs.set(role,rig);
     return()=>{if(mouths.get(role)===anchor)mouths.delete(role);if(rigs.get(role)===rig)rigs.delete(role);};
   },[birthday,role]);
-  const skirt=useRef<THREE.Group>(null);
   const dressRig=useMemo(()=>({upper,lLeg,rLeg,lShin,rShin}),[]);
   const head = useRef<THREE.Group>(null);
   const nameMap = useMemo(() => {
@@ -119,7 +118,7 @@ export function Avatar({ role, animation, moving, time, wishing, posing=false, b
       const grip=cut?(isWoman?step(age,.44,1.26)-step(age,8.82,9.42):step(age,-1.22,-.72)-step(age,10.77,11)):0;
       const lean=wishing?.074+.29*blow:hug?.075:dance?.035:cut?.17*grip:feed?(feeding?.11*offer+.14*picking:.21*offer):eat?.07+.10*meal.reach:walking?.068:0;
       upper.current.rotation.x=THREE.MathUtils.lerp(upper.current.rotation.x,lean,ease);
-      head.current.rotation.y=THREE.MathUtils.lerp(head.current.rotation.y,resting?(isWoman?1:-1)*(asleep?.42:.2):cut?(isWoman?.27:-.27)*(1+step(age,9.4,10.8)):hug?.62:.45*picking,ease);
+      head.current.rotation.y=THREE.MathUtils.lerp(head.current.rotation.y,resting?(isWoman?1:-1)*(asleep?.45:.3):cut?(isWoman?.27:-.27)*(1+step(age,9.4,10.8)):hug?.62:.45*picking,ease);
       for(const h of [lHand.current,rHand.current])h?.rotation.set(0,0,0);
       gripL.current=gripR.current=0;
       if(cut)body.current.updateWorldMatrix(true,true);
@@ -305,17 +304,15 @@ export function Avatar({ role, animation, moving, time, wishing, posing=false, b
       }
     }
     if(birthday){
-      // Sit down on the blanket, then lie back, turning about the hips. The
+      // Sit down in the grass, then lie back, turning about the hips. The
       // group stands at the hips, so getting up simply runs the same way back.
       lie.current=reducedMotion?+resting:THREE.MathUtils.clamp(lie.current+(resting?delta/1.9:-delta/.9),0,1);
       const down=step(lie.current,0,.5),back=step(lie.current,.42,1),own=body.current;
       const tilt=-Math.PI/2*back;
       own.rotation.x=tilt;
       own.position.z=-.87*Math.sin(tilt);
-      // Lying down, the skirt settles flat under the quilt.
-      skirt.current?.scale.setZ(1-.66*back);
       if(lie.current>0){
-        own.position.y=THREE.MathUtils.lerp(.87,.26,down)-.87*Math.cos(tilt);
+        own.position.y=THREE.MathUtils.lerp(.87,.165,down)-.87*Math.cos(tilt);
         const knee=1.45*Math.sin(Math.PI*down);
         for(const [leg,shin] of [[lLeg,lShin],[rLeg,rShin]] as const){
           leg.current!.rotation.set(-1.52*down*(1-back)-.5*Math.sin(Math.PI*down),0,0);
@@ -323,10 +320,10 @@ export function Avatar({ role, animation, moving, time, wishing, posing=false, b
         }
         for(const side of [-1,1]){
           const arm=(side<0?lArm:rArm).current!,fore=(side<0?lFore:rFore).current!;
-          // One hand on the tummy, the other out on the quilt to find the partner's.
+          // Inner hands meet in the grass. He puts the other behind his head, hers lies open.
           const inner=side===(isWoman?1:-1);
           rest.set(side*.27,.76,.05);
-          target.set(...(inner?[side*.345,.80,.075]:[side*.07,1.045,.215]) as [number,number,number]);
+          target.set(...(inner?[side*.345,.80,-.02]:isWoman?[side*.43,.98,-.03]:[side*.15,1.70,-.10]) as [number,number,number]);
           target.lerp(rest,1-back);
           solve(arm,fore,target,side,inner?.3:.95,inner?.6:.25);
           if(inner)(side<0?lHand:rHand).current?.rotation.set(0,-side*.9*back,0);
@@ -342,7 +339,7 @@ export function Avatar({ role, animation, moving, time, wishing, posing=false, b
       <group ref={upper} position={[0,.91,0]}><group position={[0,-.91,0]}>
       {textile?<PhotoOutfit woman={isWoman} map={textile} skin={skin}/>:<Part position={[0, 1.14, 0]} scale={isWoman ? [.19, .29, .115] : [.225, .31, .125]} color={topColor}/>}
       <Part position={[0, .89, 0]} scale={[.175, .17, birthday&&!isWoman?.114:.125]} color={isWoman ? birthday?topColor:'#a66f79' : '#303739'}/>
-      {isWoman&&textile&&<group ref={skirt}><DressPanels map={textile} rig={dressRig}/></group>}
+      {isWoman&&textile&&<DressPanels map={textile} rig={dressRig}/>}
       {isWoman&&!birthday&&<mesh position={[0,.70,0]} castShadow><cylinderGeometry args={[.155, .29, .47, 32]}/><meshStandardMaterial color={topColor} roughness={.88}/></mesh>}
       {!birthday && isWoman && <mesh position={[0, .985, 0]}><cylinderGeometry args={[.179, .18, .035, 24]}/><meshStandardMaterial color="#c0a376" metalness={.35} roughness={.48}/></mesh>}
       {!birthday && !isWoman && <><Part position={[-.067, 1.405, .09]} scale={[.06, .07, .025]} color="#f9efdd"/><Part position={[.067, 1.405, .09]} scale={[.06, .07, .025]} color="#f9efdd"/>{[1.29, 1.19, 1.09].map(y => <Part key={y} position={[0,y,.129]} scale={[.009,.009,.007]} color="#8a8273"/>)}</>}
