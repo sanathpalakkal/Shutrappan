@@ -254,8 +254,7 @@ function WalkAndCamera(props: GardenProps & { serverTime:React.MutableRefObject<
       // Looking down on the two of them in the grass, then up to the stars once they say good night.
       const back=Math.max(1,.76*gl.domElement.height/gl.domElement.width);
       const said=world?.goodnight?.[role],tilt=said?step((now-said)/1000,...NIGHT.tilt):0;
-      // On a tall screen, leave room above their heads for the song.
-      targetDestination.set(REST[0],.15,REST[2]+(back>1&&world?.songAt?.8:.22));
+      targetDestination.set(REST[0],.15,REST[2]+.22);
       cameraDestination.copy(targetDestination).add(tmpVec.set(.05,2.35*back,-1.05*back));
       targetDestination.lerp(tmpVec.copy(cameraDestination).add(point.set(0,3.5,2.3)),tilt);
     }
